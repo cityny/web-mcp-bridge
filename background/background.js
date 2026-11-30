@@ -577,10 +577,22 @@ async function handleMessage(msg, sender) {
       log('info', 'bridge.config_saved', { servers: res.servers?.map((s) => `${s.name}:${s.transport === 'http' ? s.url : s.port}`) });
       return { ok: true, servers: res.servers };
     }
+    case 'GET_REPOS': { // repos.json de repo-github-mcp: la extensión nunca recibe los tokens
+      const res = await bridgeControl({ type: 'get_repos' });
+      return { ok: true, path: res.path, workspace: res.workspace, repos: res.repos };
+    }
+    case 'REPOS_OP': {
+      const res = await bridgeControl({ type: 'repos_op', op: String(msg.op), repo: String(msg.repo ?? ''), token: msg.token == null ? undefined : String(msg.token) });
+      log('info', 'bridge.repos', { op: msg.op, repo: msg.repo }); // sin el token
+      return { ok: true, path: res.path, workspace: res.workspace, repos: res.repos };
+    }
     case 'CHECK_UPDATE': return { ok: true, update: await checkUpdate() };
     case 'UPDATE_NOW': return updateNow();
     case 'OPEN_EDITOR':
       await chrome.tabs.create({ url: chrome.runtime.getURL('editor/editor.html') });
+      return { ok: true };
+    case 'OPEN_REPOS':
+      await chrome.tabs.create({ url: chrome.runtime.getURL('editor/repos.html') });
       return { ok: true };
     case 'OPEN_PANEL': {
       if (sender?.tab?.id == null) throw new Error('No hay pestaña de origen.');

@@ -466,6 +466,7 @@ $('#open-panel').addEventListener('click', async () => {
   } catch (err) { toast(`No se pudo abrir el panel lateral: ${err.message}`); }
 });
 $('#discover').addEventListener('click', () => discover(false));
+$('#open-repos').addEventListener('click', guard(async () => { await api('OPEN_REPOS'); if (isPopup) window.close(); }));
 $('#open-editor').addEventListener('click', guard(async () => { await api('OPEN_EDITOR'); if (isPopup) window.close(); }));
 $('#add-demo').addEventListener('click', guard(() => api('ADD_SERVER', DEMO_SERVER)));
 $('#add-form').addEventListener('submit', async (event) => {
