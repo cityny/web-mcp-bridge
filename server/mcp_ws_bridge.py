@@ -61,6 +61,7 @@ try:  # websockets >= 13
 except ImportError:  # websockets 12
     from websockets import serve as ws_serve  # type: ignore[assignment]
 
+import repos_config  # noqa: E402  (repos.json de repo-github-mcp)
 import auditoria  # noqa: E402  (registro de auditoría de las llamadas; mismo directorio)
 
 log = logging.getLogger("mcp_ws_bridge")
@@ -469,7 +470,7 @@ async def handle_control(ws, manager: BridgeManager) -> None:
     except (ValueError, AttributeError):
         await _reply(ws, type="result", ok=False, error="petición no válida")
         return
-    if kind not in ("get_config", "put_config", "audit", "update_now"):
+    if kind not in ("get_config", "put_config", "audit", "update_now", "get_repos", "repos_op"):
         await _reply(ws, type="result", ok=False, error=f"petición desconocida: {kind}")
         return
     if kind == "update_now":
@@ -482,6 +483,23 @@ async def handle_control(ws, manager: BridgeManager) -> None:
             await _reply(ws, type="result", ok=False, error=str(err))
             return
         await _reply(ws, type="result", ok=True, repos=repos)
+        return
+    if kind in ("get_repos", "repos_op"):
+        if origin != manager.owner_origin:
+            await _reply(ws, type="result", ok=False, error="no autorizado")
+            return
+        path = repos_config.find_repos_json([cfg for cfg, _ in manager.active.values()])
+        if path is None:
+            await _reply(ws, type="result", ok=False, error="no hay un MCP repo_mcp.py configurado en servers.json")
+            return
+        try:
+            res = repos_config.listing(path) if kind == "get_repos" else repos_config.apply_op(path, request)
+        except (ValueError, OSError) as err:
+            await _reply(ws, type="result", ok=False, error=str(err))
+            return
+        if kind == "repos_op":
+            log.info("✎ repos.json: %s %s", request.get("op"), request.get("repo"))   # nunca el token
+        await _reply(ws, type="result", ok=True, **res)
         return
     if kind == "audit":
         if origin != manager.owner_origin:

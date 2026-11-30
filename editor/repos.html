@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repos de GitHub · Web MCP Bridge</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header class="top">
+    <img src="../icons/icon48.png" alt="" width="28" height="28">
+    <div class="grow">
+      <h1>Repos de GitHub</h1>
+      <p class="muted" id="path">Cargando…</p>
+    </div>
+    <button id="reload" type="button" class="ghost">Recargar</button>
+  </header>
+  <main class="layout">
+    <section class="card">
+      <h2>Añadir o cambiar un repo</h2>
+      <label class="field"><span>Repo</span>
+        <input id="repo" type="text" placeholder="usuario/nombre  (o la URL de GitHub)" spellcheck="false" autocomplete="off">
+      </label>
+      <label class="field"><span>Token</span>
+        <input id="token" type="password" placeholder="github_pat_…" spellcheck="false" autocomplete="off">
+        <small class="muted">Token de acceso fino con permiso <em>Contents: read and write</em> sobre ese repo. Se guarda solo en <code>repos.json</code> de tu PC; esta página nunca vuelve a mostrarlo. Si el repo ya existe, se reemplaza su token.</small>
+      </label>
+      <button id="add" type="button" class="primary">Guardar repo</button>
+      <p id="msg" class="msg" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Repos configurados</h2>
+      <table class="preview">
+        <thead><tr><th>Repo</th><th>Token</th><th></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="muted small">Los cambios se aplican al momento (sin reiniciar). Al guardar se conserva una copia en <code>repos.json.bak</code>. Con varios repos, el chat debe indicar cuál usar (<code>usuario/nombre</code>).</p>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="repos.js" type="module"></script>
+</body>
+</html>
