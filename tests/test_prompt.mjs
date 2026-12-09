@@ -24,18 +24,20 @@ assert.match(prompt, /- sumar\(a: number, modo\?: "x"\|"y", extra\?: string\[\] 
 assert.ok(!prompt.includes('Primer sumando'), 'el detalle de cada parámetro no va en el catálogo: lo da `ayuda`');
 assert.match(prompt, /"ayuda"/, 'el prompt explica cómo pedir la ficha completa');
 assert.ok(!prompt.includes('$schema') && !prompt.includes('sumarArguments'), 'las herramientas van como firmas compactas, no como JSON Schema');
-assert.match(prompt, /"mcp_call"/);
+assert.match(prompt, /@@@MCP\n\{"server":"<servidor>","name":"<herramienta>","arguments":\{\}\}\n@@@FIN/, 'bloque de comando con marcadores de inicio y fin');
+assert.doesNotMatch(prompt, /"mcp_call"/, 'el formato nuevo no usa mcp_call');
 assert.ok(prompt.startsWith(`[WMB:${WMB.toolsSignature(tools)}]`), 'debe empezar con el marcador');
-assert.match(prompt, /SÍ tienes acceso/);
+assert.match(prompt, /Tú no ejecutas nada/, 'se presenta como formato de salida que lee el puente');
+assert.doesNotMatch(prompt, /SÍ tienes|No digas que no tienes acceso/, 'sin afirmar a la fuerza que tiene herramientas');
 assert.match(prompt, /No afirmes nada del equipo/, 'regla anti-invención');
 assert.ok(prompt.length < 1700, 'el prompt base debe ser compacto');
 assert.notEqual(WMB.toolsSignature(tools), WMB.toolsSignature([]));
 assert.match(WMB.buildSystemPrompt([]), /Ningún servidor MCP activo/);
 { // varias llamadas por mensaje: solo cambia el prompt si se activa
   const uno = WMB.buildSystemPrompt([]);
-  assert.match(uno, /UNA llamada por mensaje/); assert.doesNotMatch(uno, /4b\./);
+  assert.match(uno, /UNO por mensaje/); assert.doesNotMatch(uno, /4b\./);
   const tres = WMB.buildSystemPrompt([], { maxCalls: 3 });
-  assert.match(tres, /1 a 3 llamadas por mensaje/); assert.match(tres, /4b\. Puedes escribir hasta 3 llamadas/); assert.match(tres, /independientes/); assert.match(tres, /las siguientes no se ejecutan/);
+  assert.match(tres, /1 a 3 por mensaje/); assert.match(tres, /4b\. Puedes escribir hasta 3 comandos/); assert.match(tres, /independientes/); assert.match(tres, /los siguientes no se ejecutan/);
   assert.ok(tres.length - uno.length < 520, `el aviso de varias llamadas debe ser corto (${tres.length - uno.length} caracteres)`);
   assert.equal(WMB.buildSystemPrompt([], { maxCalls: 1 }), uno);
 }
@@ -81,8 +83,8 @@ assert.equal(WMB.helpOnError(cad, 'autocad-mcp', 'nada'), '');
 // Recordatorio de una línea para que la IA no olvide sus herramientas
 const line = WMB.reminderLine([{ server: 'astrax_mcp' }, { server: 'astrax_mcp' }]);
 assert.ok(!line.includes('\n') && line.length < 260, 'una sola línea corta');
-assert.match(line, /Tienes herramientas MCP locales reales \(astrax_mcp: 2\)/);
-assert.match(line, /mcp_call/);
+assert.match(line, /Puente local activo \(astrax_mcp: 2\)/);
+assert.match(line, /@@@MCP .* @@@FIN/);
 assert.match(WMB.reminderLine([{ server: 's' }], 'result'), /Continúa la tarea/);
 assert.ok(!line.includes('[WMB:'), 'no debe confundirse con el marcador de instrucciones');
 

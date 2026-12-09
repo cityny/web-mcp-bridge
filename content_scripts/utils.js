@@ -55,17 +55,22 @@
   const DENIAL_ANYWHERE = /(terminal|mcp|herramientas?)[^.\n]{0,60}no (est[áa]n?|esta) (disponibles?|habilitad[ao]s?)|no tengo habilitada la ejecuci[óo]n|mcp[^.\n]{0,40}not available/i;
   WMB.isDenial = (text) => {
     const t = String(text ?? '');
-    if (/\{\s*["“”']?mcp_call/.test(t)) return false;
+    if (/\{\s*["“”']?mcp_call|@@@MCP\b/.test(t)) return false;
     return DENIAL_HEAD.test(t.slice(0, 700)) || DENIAL_ANYWHERE.test(t);
   };
 
-  /** Mensaje automático cuando la IA niega tener herramientas: lo desmiente con datos y le pide llamar al MCP. */
+  /**
+   * Mensaje automático cuando la IA dice que no tiene acceso. No la contradice (insistir en «SÍ tienes acceso» choca
+   * con lo que el modelo sabe de sí mismo y lo hace negarse más): le da la razón y le recuerda que solo tiene que
+   * escribir el bloque de comando; quien lo ejecuta es el puente.
+   */
   WMB.denialMessage = (tools, attempt = 1) => {
     const servers = [...new Set((tools ?? []).map((t) => t.server))].join(', ') || 'ninguno';
-    return `[WMB] Corrección automática (${attempt}): SÍ tienes herramientas MCP locales y están activas (${servers}; ${(tools ?? []).length}). `
-      + 'La extensión ejecuta tus llamadas. No digas que no están disponibles ni describas pasos manuales: si necesitas datos del equipo, '
-      + 'responde SOLO con el bloque {"mcp_call":{"server":"…","name":"…","arguments":{…}}} dentro de un bloque ```json y espera el MCP_RESULT. '
-      + 'No afirmes nada del equipo sin un resultado real.';
+    return `[WMB] Nota automática (${attempt}): es cierto que tú no ejecutas nada, y no hace falta. Este chat está conectado al `
+      + `puente local del usuario (Web MCP Bridge), que lee tus respuestas: si escribes en una caja de código el bloque\n`
+      + `${WMB.CALL_OPEN}\n{"server":"…","name":"…","arguments":{…}}\n${WMB.CALL_CLOSE}\n`
+      + `el puente lo ejecuta con las herramientas conectadas (${servers}; ${(tools ?? []).length}) y te pega el resultado en el siguiente mensaje. `
+      + 'Escribe el bloque para seguir con la tarea; no afirmes nada del equipo sin ese resultado.';
   };
 
   /** Espera tras un aviso de «demasiados mensajes»: ~20 s, 40 s, 80 s… con un 30 % de azar. */
@@ -265,6 +270,55 @@
     return text.includes('@@@') ? text.replace(RAW_BLOCK, (_, body) => JSON.stringify(body)) : text;
   }
 
+  /**
+   * Bloque de comando: `@@@MCP` … `@@@FIN` con {"server","name","arguments"} dentro (también acepta {"mcp_call":{…}}).
+   * Se lee ANTES de expandir los @@@ del contenido en crudo, que irían a parar al marcador de apertura.
+   */
+  WMB.CALL_OPEN = '@@@MCP';
+  WMB.CALL_CLOSE = '@@@FIN';
+  const ENVELOPE = /@@@MCP\b[^\n{]*\n?([\s\S]*?)@@@FIN\b/g;
+  /** ¿El texto trae un intento de llamada (bloque de comando o {"mcp_call": …})? */
+  const CALL_START = /@@@MCP\b|\{\s*["“”']?mcp_call["“”']?\s*:/;
+  WMB.callStart = (text) => String(text ?? '').search(CALL_START);
+  WMB.mentionsCall = (text) => /mcp_call|@@@MCP\b/.test(String(text ?? ''));
+
+  /** {server, name, arguments} normalizado, o null si no es una llamada. */
+  function normalizeCall(call) {
+    if (!call || typeof call !== 'object' || typeof call.name !== 'string' || !call.name) return null;
+    let args = call.arguments;
+    if (args === undefined) { // sin «arguments»: los demás campos del objeto son los argumentos (el modelo olvidó el nivel)
+      const rest = Object.fromEntries(Object.entries(call).filter(([k]) => !['server', 'name', 'arguments'].includes(k)));
+      if (Object.keys(rest).length) args = rest;
+    }
+    if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = {}; } } // algunos modelos serializan los argumentos
+    return {
+      server: typeof call.server === 'string' ? call.server : null,
+      name: call.name,
+      arguments: args && typeof args === 'object' && !Array.isArray(args) ? args : {},
+    };
+  }
+
+  /** Cuerpo de un bloque @@@MCP … @@@FIN → objeto de la llamada (lanza si el JSON no se puede leer). */
+  function parseEnvelopeBody(body) {
+    const text = expandRawBlocks(body).trim();
+    const start = text.indexOf('{');
+    if (start === -1) throw new Error('el bloque no contiene un objeto JSON {"server","name","arguments"}');
+    const end = findBalancedEnd(text, start);
+    if (end === -1) throw new Error('el bloque JSON no está cerrado (faltan llaves «}» o comillas sin cerrar)');
+    const obj = parseLenient(text.slice(start, end + 1));
+    return obj && typeof obj.mcp_call === 'object' ? obj.mcp_call : obj;
+  }
+
+  /** Lee los bloques @@@MCP … @@@FIN y devuelve las llamadas y el texto restante (sin esos bloques). */
+  function scanEnvelopes(text) {
+    const calls = [];
+    const rest = text.replace(ENVELOPE, (_, body) => {
+      try { const call = normalizeCall(parseEnvelopeBody(body)); if (call) calls.push(call); } catch { /* ilegible */ }
+      return ' ';
+    });
+    return { calls, rest };
+  }
+
   function scanCalls(text) {
     const calls = [];
     const marker = /["']?mcp_call["']?\s*:/g; // «mcp_call» con comillas dobles, simples o sin comillas
@@ -280,19 +334,9 @@
       const end = findBalancedEnd(text, start);
       if (end === -1) continue;
       try {
-        const call = parseLenient(text.slice(start, end + 1))?.mcp_call;
-        if (call && typeof call.name === 'string' && call.name) {
-          let args = call.arguments;
-          if (args === undefined) { // sin «arguments»: los demás campos del objeto son los argumentos (el modelo olvidó el nivel)
-            const rest = Object.fromEntries(Object.entries(call).filter(([k]) => !['server', 'name', 'arguments'].includes(k)));
-            if (Object.keys(rest).length) args = rest;
-          }
-          if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = {}; } } // algunos modelos serializan los argumentos
-          calls.push({
-            server: typeof call.server === 'string' ? call.server : null,
-            name: call.name,
-            arguments: args && typeof args === 'object' && !Array.isArray(args) ? args : {},
-          });
+        const call = normalizeCall(parseLenient(text.slice(start, end + 1))?.mcp_call);
+        if (call) {
+          calls.push(call);
           from = end + 1;
         }
       } catch { /* JSON incompleto o inválido */ }
@@ -307,11 +351,12 @@
    * @returns {{server:string|null,name:string,arguments:object}[]}
    */
   WMB.extractMcpCalls = (rawText) => {
-    const raw = expandRawBlocks(String(rawText).replace(/[\u00a0\u200b\u2028\u2029]/g, ' '));
-    const calls = scanCalls(raw);
-    if (calls.length || !raw.includes('mcp_call')) return calls;
+    const raw = String(rawText).replace(/[\u00a0\u200b\u2028\u2029]/g, ' ');
+    const read = (t) => { const { calls, rest } = scanEnvelopes(t); return calls.concat(scanCalls(expandRawBlocks(rest))); };
+    const calls = read(raw);
+    if (calls.length || !WMB.mentionsCall(raw)) return calls;
     // Último recurso: algunos renderizadores convierten las comillas rectas en tipográficas (“ ”).
-    return scanCalls(raw.replace(/[“”„‟″]/g, '"'));
+    return read(raw.replace(/[“”„‟″]/g, '"'));
   };
 
   /** Expuesto para tests y adaptadores. */
@@ -338,7 +383,22 @@
    * @returns {string|null} motivo, o null si no hay intento de llamada o si se lee bien
    */
   WMB.diagnoseMcpCall = (rawText) => {
-    const text = expandRawBlocks(String(rawText ?? '').replace(/[\u00a0\u200b\u2028\u2029]/g, ' '));
+    const plain = String(rawText ?? '').replace(/[\u00a0\u200b\u2028\u2029]/g, ' ');
+    if (/@@@MCP\b/.test(plain)) {
+      if (WMB.extractMcpCalls(plain).length) return null;
+      const open = plain.search(/@@@MCP\b/);
+      if (!/@@@FIN\b/.test(plain.slice(open))) return 'falta la línea @@@FIN que cierra el bloque de comando (el mensaje se cortó o quedó sin terminar)';
+      const body = plain.slice(open).replace(/^@@@MCP\b[^\n{]*\n?/, '').split(/@@@FIN\b/)[0].replace(/[“”„‟″]/g, '"');
+      try {
+        const call = parseEnvelopeBody(body);
+        if (!call || typeof call !== 'object') return 'dentro de @@@MCP … @@@FIN debe ir un objeto {"server","name","arguments"}';
+        if (typeof call.name !== 'string' || !call.name) return 'falta «name» (el nombre de la herramienta)';
+        return 'formato no reconocido';
+      } catch (err) {
+        return /no est|no contiene/.test(err.message) ? err.message : `JSON inválido: ${String(err.message).slice(0, 160)}`;
+      }
+    }
+    const text = expandRawBlocks(plain);
     if (!CALL_ATTEMPT.test(text) || WMB.extractMcpCalls(text).length) return null;
     if ((text.match(/@@@/g) || []).length % 2) return 'falta el @@@ de cierre del contenido (el mensaje se cortó o quedó sin terminar)';
     const at = text.search(CALL_ATTEMPT);
@@ -364,8 +424,8 @@
    * @returns {string}
    */
   WMB.unreadableCallMessage = (problem, size, attempt, total, chunk) => {
-    const head = `[MCP_RESULT status="error"]\nNo se pudo leer tu bloque mcp_call: ${problem}. No se ejecutó nada. `;
-    const fmt = 'Formato: un único bloque ```json con {"mcp_call":{"server":"…","name":"…","arguments":{…}}}.\n[/MCP_RESULT]';
+    const head = `[MCP_RESULT status="error"]\nNo se pudo leer tu bloque de comando: ${problem}. No se ejecutó nada. `;
+    const fmt = `Formato: en una caja de código, ${WMB.CALL_OPEN} / {"server":"…","name":"…","arguments":{…}} / ${WMB.CALL_CLOSE}, cada parte en su línea.\n[/MCP_RESULT]`;
     if (size <= SHORT_BLOCK && !/@@@/.test(problem)) {
       return head + `Tu bloque era corto (~${size} caracteres): el problema NO es el tamaño sino el formato (reintento ${attempt}/${total}). `
         + 'Escríbelo de nuevo en UNA línea y revisa: todas las llaves { } cerradas, comillas dobles internas escapadas (\\") y barras invertidas dobles (\\\\). '

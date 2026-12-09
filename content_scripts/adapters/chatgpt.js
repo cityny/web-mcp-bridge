@@ -73,7 +73,7 @@
   /** ¿Es un elemento del asistente (ni del usuario, ni del formulario) con una llamada MCP real (no la plantilla del prompt)? */
   function isCallElement(el) {
     const raw = el.textContent || '';
-    return raw.includes('mcp_call') && !raw.includes('<servidor>')
+    return WMB.mentionsCall(raw) && !raw.includes('<servidor>')
       && !el.closest(USER_SEL) && !el.querySelector(USER_SEL) && !el.closest('form');
   }
 
@@ -267,7 +267,7 @@
       // Texto normal: se busca el nodo de texto con «mcp_call» y se sube hasta el elemento cuyo texto contiene una llamada válida.
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!/mcp_call|"server"\s*:/.test(node.nodeValue) || node.nodeValue.includes('<servidor>')) continue;
+        if (!/mcp_call|@@@MCP|"server"\s*:/.test(node.nodeValue) || node.nodeValue.includes('<servidor>')) continue;
         let el = node.parentElement;
         if (!el || el.closest(USER_SEL) || el.closest('form') || el.closest('[contenteditable="true"]')) continue;
         for (let depth = 0; el && depth < 10 && el !== document.body && el.tagName !== 'MAIN'; depth += 1, el = el.parentElement) {
