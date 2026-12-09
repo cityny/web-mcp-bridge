@@ -97,9 +97,15 @@ python server/mcp_ws_bridge.py --port 8080 -- python -m astrax_mcp
 
 ## 📡 Call protocol
 
-```json
-{ "mcp_call": { "server": "server_name", "name": "tool_name", "arguments": { "arg1": "value" } } }
+The AI answers with ONE command block inside a code box (it does not need to "have tools": the extension reads the block and runs it):
+
+```text
+@@@MCP
+{"server":"server_name","name":"tool_name","arguments":{"arg1":"value"}}
+@@@FIN
 ```
+
+The older `{"mcp_call": {...}}` form is still accepted. File content can go raw between `@@@` and `@@@` (no escaping). Blocks larger than **Max characters per block** (`maxCallChars`, default 4000) are not executed: the AI is asked to write long content to a file in parts (tools with `append_*` or an `anadir` parameter) or to split the work into smaller calls.
 
 Results come back as:
 

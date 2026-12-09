@@ -17,7 +17,7 @@ Una extensión de Chrome (Manifest V3) más un puente local en Python que permit
 ```
 Chat web (DeepSeek…)            Mi PC
 La IA escribe   ───────────►   Extensión ──WebSocket──► Puente Python ──stdio──► Servidor MCP
-{"mcp_call":…}                 (lee, pide permiso)      (mcp_ws_bridge.py)      (el que actúa)
+@@@MCP {…} @@@FIN              (lee, pide permiso)      (mcp_ws_bridge.py)      (el que actúa)
                 ◄───────────   resultado como [MCP_RESULT …] [/MCP_RESULT]
 ```
 
@@ -26,7 +26,7 @@ Las tres piezas:
 2. **Puente** (`server/mcp_ws_bridge.py`): traduce WebSocket ↔ stdio. Arranca solo con Windows y lee `server/servers.json` (cada MCP con su nombre, puerto y comando). Solo arranca el proceso MCP cuando la extensión se conecta.
 3. **Extensión**:
    - inyecta en el chat las instrucciones con las herramientas disponibles;
-   - detecta el bloque `mcp_call` en la respuesta;
+   - detecta el bloque de comando `@@@MCP … @@@FIN` (o el antiguo `{"mcp_call":…}`) en la respuesta; si pasa de `maxCallChars` no lo ejecuta y pide dividirlo;
    - aplica el permiso de ese MCP (permitir siempre / preguntar / no permitir);
    - ejecuta la llamada vía puente y devuelve el resultado al chat.
 
@@ -38,7 +38,7 @@ El popup detecta los MCP configurados en `server/servers.json` (canal de descubr
 | `manifest.json` | MV3, permisos y content scripts por plataforma |
 | `background/` | Service worker: estado, permisos, historial, cliente WebSocket con reconexión |
 | `popup/` | UI: servidores, interruptores, permisos y ajustes |
-| `content_scripts/utils.js` | Utilidades DOM y parser tolerante de `mcp_call` (repara comillas tipográficas y barras invertidas) |
+| `content_scripts/utils.js` | Utilidades DOM y parser tolerante del bloque `@@@MCP … @@@FIN` / `mcp_call` (comillas tipográficas, barras invertidas, contenido `@@@` escapado como JSON) |
 | `content_scripts/prompt_builder.js` | Prompt compacto de herramientas y recordatorio por mensaje |
 | `content_scripts/core_bridge.js` | Controlador: permisos → ejecución → entrega del resultado |
 | `content_scripts/adapters/` | Un adaptador por web; `base_adapter.js` tiene la lógica común |

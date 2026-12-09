@@ -8,7 +8,7 @@ Extensión de navegador (Manifest V3) que permite a chats web sin MCP (ChatGPT, 
 
 ```
 Web de chat ── content script + adaptador
-     │ detecta {"mcp_call":{...}} en la respuesta de la IA
+     │ detecta el bloque @@@MCP {...} @@@FIN (o {"mcp_call":{...}}) en la respuesta de la IA
      ▼
 Service worker (background/) ── WebSocket ──► server/mcp_ws_bridge.py ── stdio ──► servidor MCP
      ▲                                                     │
@@ -22,7 +22,7 @@ Service worker (background/) ── WebSocket ──► server/mcp_ws_bridge.py 
 | `background/background.js` | Service worker: estado, permisos, historial, enrutado de llamadas |
 | `background/ws_client.js` | Cliente MCP sobre WebSocket con reconexión |
 | `shared/constants.js` | Constantes compartidas (ajustes por defecto, límites, URLs soportadas) |
-| `content_scripts/utils.js` | Utilidades: DOM, parser de `mcp_call`, formateo de resultados |
+| `content_scripts/utils.js` | Utilidades: DOM, parser del bloque de comando, límite por bloque, formateo de resultados |
 | `content_scripts/prompt_builder.js` | Instrucciones y recordatorio que se inyectan en el chat |
 | `content_scripts/ui_widget.js` | Panel flotante dentro del chat |
 | `content_scripts/core_bridge.js` | Controlador: permisos → ejecución → entrega del resultado |
