@@ -35,4 +35,13 @@ const size = WMB.sizeOfArguments({ path: 'a.txt', content: 'x\ny\nz', edits: [{ 
 assert.equal(size.chars, 5 + 5 + 2 + 2);
 assert.equal(size.lines, 3);
 assert.deepEqual({ ...WMB.sizeOfArguments(undefined) }, { chars: 0, lines: 0 });
+// Gemini: contenido «en crudo» escrito como cadena JSON de una línea → se decodifica
+{
+  const g = WMB.extractMcpCalls('@@@MCP\n{"server":"t","name":"terminal_enviar","arguments":{"archivo":"a.py","texto":"@@@\\nimport os\\nprint(\\"hola\\")\\nx = \\"C:\\\\\\\\tmp\\"\\n@@@"}}\n@@@FIN');
+  assert.equal(g.length, 1);
+  assert.equal(g[0].arguments.texto, 'import os\nprint("hola")\nx = "C:\\\\tmp"');
+  // Crudo de verdad (con saltos reales) no se toca, aunque lleve «\n» escritos dentro
+  const r = WMB.extractMcpCalls('{"mcp_call":{"server":"f","name":"w","arguments":{"content":@@@\nprint("a\\nb")\n@@@}}}');
+  assert.equal(r[0].arguments.content, 'print("a\\nb")');
+}
 console.log('✔ test_raw: todo correcto');

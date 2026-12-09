@@ -264,7 +264,18 @@
    */
   const RAW_BLOCK = /"?@@@[ \t]*\r?\n?([\s\S]*?)\r?\n?[ \t]*@@@"?/g;
   function expandRawBlocks(text) {
-    return text.includes('@@@') ? text.replace(RAW_BLOCK, (_, body) => JSON.stringify(body)) : text;
+    return text.includes('@@@') ? text.replace(RAW_BLOCK, (match, body) => JSON.stringify(unescapeIfJson(body, match.startsWith('"')))) : text;
+  }
+
+  /**
+   * Algunos modelos (Gemini) escriben el contenido «en crudo» igual como cadena JSON: "@@@\nimport x\n…@@@", todo en una
+   * línea con \n, \" y \\ escritos. Tomado al pie de la letra, el archivo quedaba en una sola línea con «\n» de texto.
+   * Si el bloque no tiene saltos de línea reales pero sí «\n» escritos (y va entre comillas o empieza por «\n»), se decodifica.
+   */
+  function unescapeIfJson(body, quoted) {
+    if (/\n/.test(body) || !/\\n/.test(body) || !(quoted || body.startsWith('\\n'))) return body;
+    const inner = body.replace(/^\\n/, '').replace(/\\n$/, '').replace(/\t/g, '\\t');
+    try { return JSON.parse(`"${inner}"`); } catch { return body; }
   }
 
   /**
