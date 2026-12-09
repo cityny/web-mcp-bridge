@@ -22,7 +22,8 @@
     "storage",
     "alarms",
     "sidePanel",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "scripting"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",

@@ -85,6 +85,7 @@
       this.open = false;
       this.selectFocusedAt = 0;
 
+      document.getElementById('wmb-host')?.remove(); // el de un script anterior (la extensión se actualizó y se volvió a inyectar)
       this.host = document.createElement('div');
       this.host.id = 'wmb-host';
       this.shadow = this.host.attachShadow({ mode: 'closed' });

@@ -646,11 +646,34 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // ───────────────────────── Ciclo de vida ─────────────────────────
 
 // La extensión se instala SIN ningún MCP: cada usuario añade los suyos (astrax_mcp u otros) desde el popup.
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (details) => {
   const { servers } = await loadState();                 // ya descarta los marcadores sin dirección de la 1.1
   await saveServers(servers);
   await reconcile();
+  if (details?.reason === 'update') reinjectOpenChats().catch(() => {});
 });
+
+/**
+ * Tras actualizarse (o recargarse), los chats que ya estaban abiertos se quedan con un script huérfano que no puede
+ * hablar con la extensión: la IA escribía el bloque de comando y no se ejecutaba. Se les vuelve a inyectar el script
+ * (el nuevo quita el widget viejo y no repite las llamadas que ya estaban en el historial).
+ */
+async function reinjectOpenChats() {
+  if (!chrome.scripting?.executeScript) return;
+  const entries = chrome.runtime.getManifest?.().content_scripts ?? [];
+  let count = 0;
+  for (const entry of entries) {
+    const tabs = await chrome.tabs.query({ url: entry.matches }).catch(() => []);
+    for (const tab of tabs) {
+      if (tab.discarded || !tab.id) continue;
+      try {
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: entry.js });
+        count += 1;
+      } catch { /* pestaña sin permiso o cerrándose */ }
+    }
+  }
+  if (count) log('info', 'update.reinject', { tabs: count });
+}
 
 // ───────────────────────── Actualización automática ─────────────────────────
 // La tarea programada (scripts/windows/update.ps1) baja la versión nueva de main y escribe update-stamp.json.
