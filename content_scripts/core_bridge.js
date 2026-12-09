@@ -605,7 +605,7 @@
    * Solo actúa con eventos reales del usuario (isTrusted), nunca con los que genera la extensión.
    */
   function interceptSend(event) {
-    if (!event.isTrusted || injecting || !platformOn()) return;
+    if (!event.isTrusted || injecting || !platformOn() || !WMB.extensionAlive()) return; // huérfano: el script nuevo se encarga
     denialRetries = 0; // mensaje nuevo del usuario: se reinicia el tope de correcciones
     adapter.markActivity(); // el usuario envía algo: la respuesta que llegue es NUEVA (no historial)
     const { bridgeEnabled, autoInject, reminder, reinjectEvery } = state.settings;
