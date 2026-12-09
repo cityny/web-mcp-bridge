@@ -86,7 +86,7 @@ try {
   });
   await page2.waitForTimeout(13000);
   const aviso = await page2.inputValue('#chat-input');
-  assert.match(aviso, /No se pudo leer tu bloque mcp_call: JSON inválido/, `debe avisar a la IA: ${aviso}`);
+  assert.match(aviso, /No se pudo leer tu bloque de comando: JSON inválido/, `debe avisar a la IA: ${aviso}`);
   assert.equal(await page2.evaluate(() => window.calls.length), 1, 'el bloque roto no ejecuta nada');
 
   // Captura de pantalla en DeepSeek: no se adjunta (no aporta y puede atascar el envío); va una nota de texto

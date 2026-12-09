@@ -187,8 +187,33 @@ for (const t of ['No tengo acceso a tu equipo.', 'Lo siento, no puedo ejecutar c
   'Aquí tienes el plan. El MCP terminal-mcp no está disponible ahora mismo.', 'The MCP tools are not available in this turn.']) assert.equal(WMB.isDenial(t), true, t);
 for (const t of ['Listo, cerré los procesos.', 'Con las herramientas puedo ejecutar el comando.', '{"mcp_call":{"server":"a","name":"b","arguments":{}}}',
   'No tengo acceso a eso, pero llamo ya: {"mcp_call":{"server":"t","name":"x","arguments":{}}}', '']) assert.equal(WMB.isDenial(t), false, t);
-assert.match(WMB.denialMessage([{ server: 'terminal-mcp' }, { server: 'terminal-mcp' }], 1), /SÍ tienes herramientas MCP locales.*terminal-mcp; 2/);
-assert.match(WMB.denialMessage([], 2), /mcp_call/);
+assert.match(WMB.denialMessage([{ server: 'terminal-mcp' }, { server: 'terminal-mcp' }], 1), /tú no ejecutas nada[\s\S]*terminal-mcp; 2/);
+assert.doesNotMatch(WMB.denialMessage([], 1), /SÍ tienes/, 'no contradice a la IA');
+assert.match(WMB.denialMessage([], 2), /@@@MCP\n\{"server"[\s\S]*\n@@@FIN/);
+assert.equal(WMB.isDenial('No tengo acceso, pero lo pido:\n@@@MCP\n{"server":"t","name":"x"}\n@@@FIN'), false);
+
+// Bloque de comando @@@MCP … @@@FIN
+{
+  const caja = 'Voy a mirar.\n```text\n@@@MCP\n{"server":"terminal-mcp","name":"terminal_leer","arguments":{}}\n@@@FIN\n```';
+  assert.equal(JSON.stringify(WMB.extractMcpCalls(caja)[0]), '{"server":"terminal-mcp","name":"terminal_leer","arguments":{}}');
+  const linea = WMB.extractMcpCalls('@@@MCP {"server":"s","name":"t","arguments":{"a":1}} @@@FIN');
+  assert.equal(linea.length, 1); assert.equal(linea[0].arguments.a, 1);
+  const crudo = WMB.extractMcpCalls('@@@MCP\n{"server":"f","name":"write_file","arguments":{"path":"C:/a.py","content":@@@\nprint("hola")\nx = {"k": 1}\n@@@}}\n@@@FIN');
+  assert.equal(crudo.length, 1, 'contenido en crudo dentro del bloque');
+  assert.equal(crudo[0].arguments.content, 'print("hola")\nx = {"k": 1}');
+  const viejo = WMB.extractMcpCalls('@@@MCP\n{"mcp_call":{"server":"s","name":"t","arguments":{}}}\n@@@FIN');
+  assert.equal(viejo[0].name, 't', 'acepta {"mcp_call":…} dentro del bloque');
+  const dos = WMB.extractMcpCalls('@@@MCP\n{"server":"s","name":"a","arguments":{}}\n@@@FIN\ny\n@@@MCP\n{"server":"s","name":"b","arguments":{}}\n@@@FIN');
+  assert.equal(dos.map((c) => c.name).join(','), 'a,b');
+  assert.equal(WMB.extractMcpCalls('@@@MCP\n{“server”:“s”,“name”:“t”,“arguments”:{}}\n@@@FIN')[0].name, 't', 'comillas tipográficas');
+  assert.equal(WMB.extractMcpCalls('{"mcp_call":{"server":"s","name":"viejo","arguments":{}}}')[0].name, 'viejo', 'el formato anterior sigue funcionando');
+  assert.match(WMB.diagnoseMcpCall('@@@MCP\n{"server":"s","name":"t","arguments":{}}'), /falta la línea @@@FIN/);
+  assert.match(WMB.diagnoseMcpCall('@@@MCP\n{"server":"s","name":"t","arguments":{"a":}}\n@@@FIN'), /JSON inválido/);
+  assert.match(WMB.diagnoseMcpCall('@@@MCP\n{"server":"s","arguments":{}}\n@@@FIN'), /falta «name»/);
+  assert.equal(WMB.diagnoseMcpCall(caja), null);
+  assert.ok(WMB.callStart('hola @@@MCP x') === 5 && WMB.mentionsCall('@@@MCP'));
+  assert.match(WMB.unreadableCallMessage('x', 100, 1, 3, 3000), /No se pudo leer tu bloque de comando: x[\s\S]*@@@MCP[\s\S]*@@@FIN/);
+}
 // 13) Pausa de lectura: 1–3 s + tamaño (tope 4 s)
 assert.equal(WMB.readPause(0, () => 0), 1000);
 assert.equal(WMB.readPause(0, () => 1), 3000);

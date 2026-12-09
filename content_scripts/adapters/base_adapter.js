@@ -229,7 +229,7 @@
           if (fire) callback(fire);
           if (!baseline && i === last && !calls.length && !streaming && onDone) {
             const doneKey = `${this.getMessageKey(element, i)}:${text.length}`;
-            if (doneKey !== lastDone) { lastDone = doneKey; this.trace('ai.done', { chars: text.length, calls: 0, mentionsCall: text.includes('mcp_call') }); onDone({ text, element }); }
+            if (doneKey !== lastDone) { lastDone = doneKey; this.trace('ai.done', { chars: text.length, calls: 0, mentionsCall: WMB.mentionsCall(text) }); onDone({ text, element }); }
           }
         }
       };

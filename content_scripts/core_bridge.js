@@ -528,7 +528,7 @@
     if (text !== firstText || adapter.isStreaming()) return; // siguió escribiendo: el observador lo volverá a ver
     const problem = WMB.diagnoseMcpCall(text);
     if (!problem) return; // al final era una llamada válida
-    const at = text.search(/\{\s*["“”]mcp_call/);
+    const at = Math.max(0, WMB.callStart(text));
     const snippet = text.slice(at, at + 300);
     const sig = WMB.hash(snippet);
     if (sig === lastUnreadable) return; // el mismo bloque: se avisa una sola vez
@@ -707,7 +707,7 @@
               denialRetries += 1;
               queue = queue.then(() => correctDenial(denialRetries));
             } else {
-              widget.log('err', 'La IA dice que no tiene acceso: renovaré las instrucciones en tu próximo mensaje.');
+              widget.log('err', 'La IA sigue diciendo que no tiene acceso: renovaré las instrucciones en tu próximo mensaje. Si persiste, abre un chat nuevo (y fija el modelo si el chat lo elige solo).');
             }
           }
         },
