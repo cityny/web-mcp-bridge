@@ -326,7 +326,7 @@
     } else if (maxCallChars() && WMB.sizeOfArguments(call.arguments).chars > maxCallChars()) {
       // Bloque demasiado grande: no se ejecuta; se pide guardarlo en un archivo por partes (no llenar el chat de código repetido).
       const size = WMB.sizeOfArguments(call.arguments).chars;
-      result = { status: 'error', text: WMB.tooLargeMessage(size, maxCallChars()) };
+      result = { status: 'error', text: WMB.tooLargeMessage(size, maxCallChars(), state.tools, { server: srv.slug, name: call.name }) };
       audit('warn', 'call.too_large', { server: srv.slug, tool: call.name, size, limit: maxCallChars() });
       widget.log('err', `Bloque de ${size} caracteres (límite ${maxCallChars()}): no se ejecuta, se pide a la IA dividirlo.`);
     } else {

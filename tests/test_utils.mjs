@@ -195,7 +195,21 @@ assert.equal(WMB.isDenial('No tengo acceso, pero lo pido:\n@@@MCP\n{"server":"t"
 
 // Bloque demasiado grande: no se ejecuta y se pide dividirlo
 assert.equal(WMB.chunkFor(4000), 3000); assert.equal(WMB.chunkFor(0), 3000); assert.equal(WMB.chunkFor(1000), 700);
-assert.match(WMB.tooLargeMessage(15000, 4000), /15000 caracteres y el límite es 4000: NO se ejecutó[\s\S]*~3000[\s\S]*"archivo"[\s\S]*comando corto/);
+{ // el mensaje se adapta a los MCP activos
+  const term = { server: 'terminal-mcp', name: 'terminal_enviar', inputSchema: { properties: { texto: {}, archivo: {}, anadir: {} } } };
+  const repo = { server: 'repo-github-mcp', name: 'append_file', inputSchema: { properties: { path: {}, content: {} } } };
+  const cad = { server: 'autocad-mcp', name: 'dibujar', inputSchema: { properties: { entidades: {} } } };
+  const files = { server: 'autocad-files-mcp', name: 'write_file', inputSchema: { properties: { path: {}, content: {} } } };
+  assert.equal(JSON.stringify(WMB.appendTools([term, repo, cad, files]).map((t) => t.name)), '["terminal_enviar","append_file"]');
+  const m1 = WMB.tooLargeMessage(15000, 4000, [term, cad], { server: 'terminal-mcp', name: 'terminal_enviar' });
+  assert.match(m1, /15000 caracteres y el límite es 4000: NO se ejecutó[\s\S]*~3000[\s\S]*terminal-mcp: terminal_enviar con "archivo"[\s\S]*comando corto/);
+  const m2 = WMB.tooLargeMessage(9000, 4000, [cad, files], { server: 'autocad-mcp', name: 'dibujar' });
+  assert.match(m2, /NO se ejecutó\. Divide el trabajo en varias llamadas más pequeñas a dibujar \(por lotes de máx\. ~3000/);
+  assert.doesNotMatch(m2, /terminal-mcp|append_file/, 'no recomienda herramientas que no están activas');
+  const m3 = WMB.tooLargeMessage(9000, 4000, [files, term, repo], { server: 'repo-github-mcp', name: 'write_file' });
+  assert.ok(m3.indexOf('repo-github-mcp: write_file para la 1.ª parte y append_file') < m3.indexOf('terminal-mcp'), 'primero el del mismo servidor');
+  assert.match(WMB.tooLargeMessage(5000, 4000), /Divide el trabajo en varias llamadas/);
+}
 
 // Bloque de comando @@@MCP … @@@FIN
 {
