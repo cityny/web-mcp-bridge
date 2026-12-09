@@ -381,6 +381,7 @@ function renderSettings(settings) {
   if (document.activeElement?.id !== 'set-toolTimeoutSec') $('#set-toolTimeoutSec').value = settings.toolTimeoutSec ?? 300;
   if (document.activeElement?.id !== 'set-sendPauseMinSec') $('#set-sendPauseMinSec').value = settings.sendPauseMinSec ?? 4;
   if (document.activeElement?.id !== 'set-sendPauseMaxSec') $('#set-sendPauseMaxSec').value = settings.sendPauseMaxSec ?? 12;
+  if (document.activeElement?.id !== 'set-maxCallChars') $('#set-maxCallChars').value = settings.maxCallChars ?? 4000;
   if (document.activeElement?.id !== 'set-maxCallsPerMessage') $('#set-maxCallsPerMessage').value = settings.maxCallsPerMessage ?? 1;
   if (document.activeElement?.id !== 'set-maxSendsPerMinute') $('#set-maxSendsPerMinute').value = settings.maxSendsPerMinute ?? 5;
 }
@@ -503,6 +504,11 @@ $('#set-maxCallsPerMessage').addEventListener('change', guard((e) => {
   const value = Math.min(3, Math.max(1, Math.round(Number(e.target.value)) || 1));
   e.target.value = value;
   return api('UPDATE_SETTINGS', { settings: { maxCallsPerMessage: value } });
+}));
+$('#set-maxCallChars').addEventListener('change', guard((e) => {
+  const raw = Math.round(Number(e.target.value));
+  const value = raw <= 0 ? 0 : Math.min(50000, Math.max(1000, raw || 4000)); // 0 = sin límite; mínimo útil 1000
+  return api('UPDATE_SETTINGS', { settings: { maxCallChars: value } });
 }));
 $('#set-maxSendsPerMinute').addEventListener('change', guard((e) => {
   const value = Math.min(60, Math.max(0, Math.round(Number(e.target.value)) || 0));

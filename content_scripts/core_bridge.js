@@ -282,6 +282,7 @@
   }
 
   /** Llamadas por mensaje que se aceptan (1 = una, como siempre; máx. 3). */
+  const maxCallChars = () => { const n = Math.round(Number(state.settings?.maxCallChars ?? 4000)); return Number.isFinite(n) && n > 0 ? n : 0; };
   const maxCalls = () => Math.min(3, Math.max(1, Math.round(Number(state.settings?.maxCallsPerMessage ?? 1)) || 1));
 
   /**
@@ -322,6 +323,12 @@
     } else if (!tool) {
       const available = state.tools.filter((t) => t.server === srv.slug).map((t) => t.name).join(', ');
       result = { status: 'error', text: `La herramienta «${call.name}» no existe en «${srv.slug}». Disponibles: ${available || 'ninguna'}. Guía: ayuda con "servidor":"${srv.slug}".` };
+    } else if (maxCallChars() && WMB.sizeOfArguments(call.arguments).chars > maxCallChars()) {
+      // Bloque demasiado grande: no se ejecuta; se pide guardarlo en un archivo por partes (no llenar el chat de código repetido).
+      const size = WMB.sizeOfArguments(call.arguments).chars;
+      result = { status: 'error', text: WMB.tooLargeMessage(size, maxCallChars()) };
+      audit('warn', 'call.too_large', { server: srv.slug, tool: call.name, size, limit: maxCallChars() });
+      widget.log('err', `Bloque de ${size} caracteres (límite ${maxCallChars()}): no se ejecuta, se pide a la IA dividirlo.`);
     } else {
       let approved = true;
       const sig = `${srv.slug}|${call.name}|${JSON.stringify(call.arguments ?? {})}`;
@@ -626,7 +633,7 @@
     injecting = true;
     (async () => {
       const message = full
-        ? `${WMB.buildSystemPrompt(state.tools, { maxCalls: maxCalls() })}\n\n---\n## Petición del usuario\n${userText}`
+        ? `${WMB.buildSystemPrompt(state.tools, { maxCalls: maxCalls(), maxChars: maxCallChars() })}\n\n---\n## Petición del usuario\n${userText}`
         : `${userText}\n\n${WMB.reminderLine(state.tools)}`;
       if (await WMB.dom.setText(composer, message, { append: false })) {
         if (full) {

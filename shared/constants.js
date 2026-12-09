@@ -53,6 +53,8 @@ export const DEFAULT_SETTINGS = {
   autoCorrect: true,
   /** Llamadas que la IA puede escribir en UN mensaje (1 = una, como siempre; máx. 3): se ejecutan en orden y vuelven juntas. */
   maxCallsPerMessage: 1,
+  /** Tamaño máximo (caracteres de argumentos) de un bloque de comando: más grande no se ejecuta y se pide dividirlo (0 = sin límite). */
+  maxCallChars: 4000,
   /** Máximo de envíos automáticos por minuto (0 = sin límite). */
   maxSendsPerMinute: 5,
   /** Tiempo máximo (segundos) que se espera a una herramienta. Operaciones grandes de AutoCAD pueden tardar minutos. */
