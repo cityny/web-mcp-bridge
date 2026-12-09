@@ -60,17 +60,14 @@
   };
 
   /**
-   * Mensaje automático cuando la IA dice que no tiene acceso. No la contradice (insistir en «SÍ tienes acceso» choca
-   * con lo que el modelo sabe de sí mismo y lo hace negarse más): le da la razón y le recuerda que solo tiene que
-   * escribir el bloque de comando; quien lo ejecuta es el puente.
+   * Mensaje automático cuando la IA dice que no tiene acceso: no discute, solo pide el bloque de código
+   * (insistir en «SÍ tienes acceso» hacía que el modelo se negara más). `attempt` se conserva por compatibilidad.
    */
   WMB.denialMessage = (tools, attempt = 1) => {
     const servers = [...new Set((tools ?? []).map((t) => t.server))].join(', ') || 'ninguno';
-    return `[WMB] Nota automática (${attempt}): es cierto que tú no ejecutas nada, y no hace falta. Este chat está conectado al `
-      + `puente local del usuario (Web MCP Bridge), que lee tus respuestas: si escribes en una caja de código el bloque\n`
-      + `${WMB.CALL_OPEN}\n{"server":"…","name":"…","arguments":{…}}\n${WMB.CALL_CLOSE}\n`
-      + `el puente lo ejecuta con las herramientas conectadas (${servers}; ${(tools ?? []).length}) y te pega el resultado en el siguiente mensaje. `
-      + 'Escribe el bloque para seguir con la tarea; no afirmes nada del equipo sin ese resultado.';
+    return `[WMB] Responde solo con un bloque de código en este formato; el puente ejecuta el comando y te devuelve el resultado.\n`
+      + `\`\`\`text\n${WMB.CALL_OPEN}\n{"server":"…","name":"…","arguments":{…}}\n${WMB.CALL_CLOSE}\n\`\`\`\n`
+      + `Servidores: ${servers}.`;
   };
 
   /** Espera tras un aviso de «demasiados mensajes»: ~20 s, 40 s, 80 s… con un 30 % de azar. */

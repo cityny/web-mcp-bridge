@@ -434,7 +434,9 @@ def lanzar_actualizacion(manager) -> list[str]:
     comando = "; ".join(partes)
     kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     args = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", comando]
-    flags = 0x00000008 | 0x00000200                      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP. NO usar DETACHED_PROCESS: PowerShell sin consola termina sin
+    # ejecutar nada (el botón «Buscar ahora» no actualizaba; comprobado en Windows 11).
+    flags = 0x08000000 | 0x00000200
     try:
         subprocess.Popen(args, creationflags=flags | 0x01000000, **kw)   # + BREAKAWAY_FROM_JOB
     except OSError:

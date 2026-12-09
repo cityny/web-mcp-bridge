@@ -187,7 +187,8 @@ for (const t of ['No tengo acceso a tu equipo.', 'Lo siento, no puedo ejecutar c
   'Aquí tienes el plan. El MCP terminal-mcp no está disponible ahora mismo.', 'The MCP tools are not available in this turn.']) assert.equal(WMB.isDenial(t), true, t);
 for (const t of ['Listo, cerré los procesos.', 'Con las herramientas puedo ejecutar el comando.', '{"mcp_call":{"server":"a","name":"b","arguments":{}}}',
   'No tengo acceso a eso, pero llamo ya: {"mcp_call":{"server":"t","name":"x","arguments":{}}}', '']) assert.equal(WMB.isDenial(t), false, t);
-assert.match(WMB.denialMessage([{ server: 'terminal-mcp' }, { server: 'terminal-mcp' }], 1), /tú no ejecutas nada[\s\S]*terminal-mcp; 2/);
+assert.match(WMB.denialMessage([{ server: 'terminal-mcp' }, { server: 'terminal-mcp' }], 1), /^\[WMB\] Responde solo con un bloque de código[\s\S]*Servidores: terminal-mcp\.$/);
+assert.ok(WMB.denialMessage([{ server: 'a' }], 1).length < 260, 'nota corta');
 assert.doesNotMatch(WMB.denialMessage([], 1), /SÍ tienes/, 'no contradice a la IA');
 assert.match(WMB.denialMessage([], 2), /@@@MCP\n\{"server"[\s\S]*\n@@@FIN/);
 assert.equal(WMB.isDenial('No tengo acceso, pero lo pido:\n@@@MCP\n{"server":"t","name":"x"}\n@@@FIN'), false);
