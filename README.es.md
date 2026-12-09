@@ -115,17 +115,17 @@ Varios a la vez: copia `server/servers.example.json` a `servers.json` y ejecuta
 
 ## 📡 Protocolo de llamada
 
-La IA responde con un único bloque y se detiene:
+La IA responde con UN bloque de comando dentro de una caja de código y se detiene. No se le dice que «tiene herramientas»: se le pide escribir el bloque, y la extensión lo lee y lo ejecuta (los modelos que niegan tener acceso lo aceptan mejor así):
 
-````json
-{
-  "mcp_call": {
-    "server": "nombre_del_servidor_mcp",
-    "name": "nombre_de_la_herramienta",
-    "arguments": { "arg1": "valor" }
-  }
-}
-````
+```text
+@@@MCP
+{"server":"nombre_del_servidor_mcp","name":"nombre_de_la_herramienta","arguments":{"arg1":"valor"}}
+@@@FIN
+```
+
+- Se sigue aceptando el formato anterior `{"mcp_call": {...}}`.
+- Contenido de archivos en crudo entre `@@@` y `@@@` (sin escapar). Si la IA lo escribe como cadena JSON de una línea (`"@@@\nimport…@@@"`, típico de Gemini), se decodifica.
+- **Caracteres por bloque** (`maxCallChars`, Ajustes, 4000 por defecto, 0 = sin límite): un bloque más grande NO se ejecuta; se le pide a la IA guardar el contenido en un archivo por partes (herramientas activas con `append_*` o parámetro `anadir`, p. ej. `terminal-mcp.terminal_enviar` con `archivo`) o repartir el trabajo en varias llamadas más pequeñas.
 
 El resultado vuelve como mensaje del usuario:
 

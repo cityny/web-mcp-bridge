@@ -386,11 +386,29 @@
   /** Parte recomendada para un límite de bloque (deja margen para la ruta y el JSON). */
   WMB.chunkFor = (max) => (max > 0 ? Math.max(500, Math.floor((max * 0.75) / 100) * 100) : 3000);
 
-  /** Respuesta a un bloque más grande que el límite: no se ejecutó; guardar por partes y ejecutar con un comando corto. */
-  WMB.tooLargeMessage = (size, max) => `Tu bloque lleva ${size} caracteres y el límite es ${max}: NO se ejecutó. `
-    + `Guarda el contenido en un archivo por partes de máx. ~${WMB.chunkFor(max)} caracteres, una parte por mensaje `
-    + '(crear y luego añadir: en terminal-mcp, terminal_enviar con "archivo" y "anadir": true; en otros MCP, write_file y append_file), '
-    + 'con el contenido en crudo entre @@@ y @@@. Después ejecútalo con un comando corto. Si algo falla, corrige solo la parte afectada.';
+  /** Herramientas activas que pueden escribir un archivo por partes: nombre con «append» o parámetro «anadir»/«append». */
+  WMB.appendTools = (tools) => (tools ?? []).filter((t) => /append/i.test(t.name)
+    || Object.keys(t.inputSchema?.properties ?? {}).some((k) => /^(anadir|añadir|append)$/i.test(k)));
+
+  /**
+   * Respuesta a un bloque más grande que el límite (no se ejecutó). Se adapta a los MCP activos: si alguno puede escribir
+   * por partes, lo nombra (primero el del mismo servidor); si no, pide repartir el trabajo en varias llamadas más pequeñas.
+   */
+  WMB.tooLargeMessage = (size, max, tools = [], call = null) => {
+    const chunk = WMB.chunkFor(max);
+    const head = `Tu bloque lleva ${size} caracteres y el límite es ${max}: NO se ejecutó. `;
+    const own = call?.server ?? null;
+    const app = WMB.appendTools(tools).sort((a, b) => (b.server === own) - (a.server === own));
+    const how = (t) => (/append/i.test(t.name)
+      ? `${t.server}: write_file para la 1.ª parte y ${t.name} para las demás`
+      : `${t.server}: ${t.name} con "archivo" (y "anadir": true desde la 2.ª parte)`);
+    const lots = call?.name ? `divide el trabajo en varias llamadas más pequeñas a ${call.name} (por lotes de máx. ~${chunk} caracteres), una por mensaje`
+      : `divide el trabajo en varias llamadas más pequeñas (máx. ~${chunk} caracteres cada una), una por mensaje`;
+    const tail = ' Si algo falla, corrige solo la parte afectada.';
+    if (!app.length) return head + lots[0].toUpperCase() + lots.slice(1) + '.' + tail;
+    return head + `Si es código o contenido de un archivo, guárdalo por partes de máx. ~${chunk} caracteres, una por mensaje, en crudo entre @@@ y @@@ `
+      + `(${[...new Set(app.map(how))].join('; ')}), y después ejecútalo o úsalo con un comando corto. Si son muchas operaciones, ${lots}.` + tail;
+  };
 
   /** ¿El texto CONTIENE un intento de bloque {"mcp_call": …}? (no basta con mencionar la palabra) */
   const CALL_ATTEMPT = /\{\s*["“”']?mcp_call["“”']?\s*:/;

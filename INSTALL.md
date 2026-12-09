@@ -56,7 +56,7 @@ El script:
 
 1. Entra en https://chat.deepseek.com (o ChatGPT, Gemini, Claude, Le Chat de Mistral: https://chat.mistral.ai, Qwen: https://chat.qwen.ai, Google AI Studio: https://aistudio.google.com).
 2. Escribe: *«¿Qué hora es? Usa tus herramientas.»* y envía. La extensión añade las instrucciones automáticamente al primer mensaje.
-3. La IA responde con un bloque `mcp_call` → aparece el panel de aprobación → **Ejecutar**.
+3. La IA responde con un bloque `@@@MCP … @@@FIN` en una caja de código → aparece el panel de aprobación → **Ejecutar**.
 4. El resultado vuelve al chat y la IA contesta con la hora.
 
 Herramientas del demo: `hora_actual`, `sumar(a, b)`, `eco(texto)`.
