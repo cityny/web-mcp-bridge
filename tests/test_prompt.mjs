@@ -30,7 +30,10 @@ assert.ok(prompt.startsWith(`[WMB:${WMB.toolsSignature(tools)}]`), 'debe empezar
 assert.match(prompt, /Tú no ejecutas nada/, 'se presenta como formato de salida que lee el puente');
 assert.doesNotMatch(prompt, /SÍ tienes|No digas que no tienes acceso/, 'sin afirmar a la fuerza que tiene herramientas');
 assert.match(prompt, /No afirmes nada del equipo/, 'regla anti-invención');
-assert.ok(prompt.length < 1700, 'el prompt base debe ser compacto');
+assert.ok(prompt.length < 1700, `el prompt base debe ser compacto (${prompt.length})`);
+assert.match(prompt, /Máx\. ~3000 caracteres por bloque/, 'límite por defecto 4000 → partes de ~3000');
+assert.match(WMB.buildSystemPrompt([], { maxChars: 8000 }), /Máx\. ~6000 caracteres por bloque/);
+assert.match(prompt, /corrige solo la parte con el error/);
 assert.notEqual(WMB.toolsSignature(tools), WMB.toolsSignature([]));
 assert.match(WMB.buildSystemPrompt([]), /Ningún servidor MCP activo/);
 { // varias llamadas por mensaje: solo cambia el prompt si se activa

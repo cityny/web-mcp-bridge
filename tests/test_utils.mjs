@@ -193,6 +193,10 @@ assert.doesNotMatch(WMB.denialMessage([], 1), /SÍ tienes/, 'no contradice a la 
 assert.match(WMB.denialMessage([], 2), /@@@MCP\n\{"server"[\s\S]*\n@@@FIN/);
 assert.equal(WMB.isDenial('No tengo acceso, pero lo pido:\n@@@MCP\n{"server":"t","name":"x"}\n@@@FIN'), false);
 
+// Bloque demasiado grande: no se ejecuta y se pide dividirlo
+assert.equal(WMB.chunkFor(4000), 3000); assert.equal(WMB.chunkFor(0), 3000); assert.equal(WMB.chunkFor(1000), 700);
+assert.match(WMB.tooLargeMessage(15000, 4000), /15000 caracteres y el límite es 4000: NO se ejecutó[\s\S]*~3000[\s\S]*"archivo"[\s\S]*comando corto/);
+
 // Bloque de comando @@@MCP … @@@FIN
 {
   const caja = 'Voy a mirar.\n```text\n@@@MCP\n{"server":"terminal-mcp","name":"terminal_leer","arguments":{}}\n@@@FIN\n```';

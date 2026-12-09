@@ -372,6 +372,15 @@
     return { chars, lines };
   };
 
+  /** Parte recomendada para un límite de bloque (deja margen para la ruta y el JSON). */
+  WMB.chunkFor = (max) => (max > 0 ? Math.max(500, Math.floor((max * 0.75) / 100) * 100) : 3000);
+
+  /** Respuesta a un bloque más grande que el límite: no se ejecutó; guardar por partes y ejecutar con un comando corto. */
+  WMB.tooLargeMessage = (size, max) => `Tu bloque lleva ${size} caracteres y el límite es ${max}: NO se ejecutó. `
+    + `Guarda el contenido en un archivo por partes de máx. ~${WMB.chunkFor(max)} caracteres, una parte por mensaje `
+    + '(crear y luego añadir: en terminal-mcp, terminal_enviar con "archivo" y "anadir": true; en otros MCP, write_file y append_file), '
+    + 'con el contenido en crudo entre @@@ y @@@. Después ejecútalo con un comando corto. Si algo falla, corrige solo la parte afectada.';
+
   /** ¿El texto CONTIENE un intento de bloque {"mcp_call": …}? (no basta con mencionar la palabra) */
   const CALL_ATTEMPT = /\{\s*["“”']?mcp_call["“”']?\s*:/;
 
