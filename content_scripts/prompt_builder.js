@@ -51,7 +51,9 @@
     const flat = oneLine(text, 2000);
     // Un punto cierra la frase salvo tras una abreviatura («máx. 200», «p. ej. esto»): lo que sigue puede empezar en minúscula.
     const m = flat.match(/^(.+?(?:[!?](?=\s|$)|(?<!(?:^|[\s(])(?:p|ej|máx|mín|aprox|núm|pág|vs))\.(?=\s|$)))/i);
-    const first = m ? m[1] : flat;
+    let first = m ? m[1] : flat;
+    // Una «frase» que es solo una etiqueta en mayúsculas («LIVE MODE.») no dice qué hace: se añade la siguiente.
+    if (m && !/\p{Ll}/u.test(first) && flat.length > first.length) first = `${first} ${WMB.firstSentence(flat.slice(first.length), max)}`;
     return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
   };
 
@@ -75,11 +77,55 @@
   /** Servidor virtual de la propia extensión: `ayuda` no llega a ningún MCP. */
   WMB.HELP_SERVER = 'wmb';
 
+  /** Tamaño de cada parte de una ayuda larga (la ficha de una herramienta enorme no llega entera de golpe al chat). */
+  WMB.HELP_PAGE = 3500;
+
+  /** Trozos de texto para paginar o buscar: líneas, y las líneas muy largas partidas por frases. */
+  function helpUnits(text, size) {
+    const units = [];
+    for (const line of String(text).split('\n')) {
+      if (line.length <= size) { units.push(line); continue; }
+      for (const s of line.split(/(?<=[.;])\s+(?=\S)/)) units.push(s.length > size ? s.slice(0, size) : s);
+    }
+    return units;
+  }
+
+  /**
+   * Ayuda larga por partes: `parte` (1, 2…) o `buscar` (solo las frases que contienen esa palabra, p. ej. una operación).
+   * Un texto corto se devuelve tal cual.
+   */
+  WMB.helpPage = (text, { parte, buscar } = {}, size = WMB.HELP_PAGE) => {
+    const title = String(text).split('\n')[0];
+    const term = String(buscar ?? '').trim().toLowerCase();
+    if (term) {
+      const hits = helpUnits(text, size).slice(1).filter((u) => u.toLowerCase().includes(term));
+      if (!hits.length) return `${title}\n\n(Nada con «${buscar}». Pide la ficha sin "buscar" o por "parte".)`;
+      const body = hits.join('\n');
+      return `${title} · buscar «${buscar}» (${hits.length})\n\n${body.length > size ? `${body.slice(0, size)}…\n(Hay más: usa una palabra más precisa.)` : body}`;
+    }
+    if (text.length <= size) return text;
+    const pages = [];
+    let cur = '';
+    for (const u of helpUnits(text, size)) {
+      if (cur && cur.length + u.length + 1 > size) { pages.push(cur); cur = ''; }
+      cur = cur ? `${cur}\n${u}` : u;
+    }
+    if (cur) pages.push(cur);
+    const n = Math.min(Math.max(Math.round(Number(parte) || 1), 1), pages.length);
+    const head = n > 1 ? `${title} (parte ${n}/${pages.length})\n\n` : '';
+    const tail = n < pages.length
+      ? `\n\n(Parte ${n}/${pages.length}. Sigue con los mismos argumentos y "parte":${n + 1}, o "buscar":"<palabra>" para ver solo lo que la menciona.)`
+      : `\n\n(Parte ${n}/${pages.length}, la última.)`;
+    return head + pages[n - 1] + tail;
+  };
+
   /**
    * Respuesta de `wmb.ayuda`: sin `herramienta`, la guía del servidor (sus instrucciones y todas sus herramientas);
    * con `herramienta`, su ficha completa (descripción entera y cada parámetro).
    */
-  WMB.toolHelp = (tools, servidor, herramienta, grupo) => {
+  WMB.toolHelp = (tools, servidor, herramienta, grupo, pagina = {}) => WMB.helpPage(toolHelpText(tools, servidor, herramienta, grupo), pagina);
+
+  function toolHelpText(tools, servidor, herramienta, grupo) {
     const key = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const servers = [...new Set(tools.map((t) => t.server))];
     const srv = servers.find((s) => key(s) === key(servidor)) ?? (servers.length === 1 && !servidor ? servers[0] : null);
@@ -103,7 +149,7 @@
       if (params.length) {
         lines.push('', '## Parámetros');
         for (const [name, prop] of params) {
-          const detail = oneLine(prop?.description, 600);
+          const detail = oneLine(prop?.description, 50000); // entera: si la ficha es larga, se pagina
           lines.push(`- ${name}${required.has(name) ? ' (obligatorio)' : ''}: ${typeOf(prop)}${prop?.default !== undefined ? ` = ${JSON.stringify(prop.default)}` : ''}${detail ? ` — ${detail}` : ''}`);
         }
       }
@@ -119,7 +165,7 @@
     return [`# Guía de ${srv}`, guide || '(Este servidor no da instrucciones generales.)', '', '## Herramientas',
       ...own.map((t) => `- ${t.name}: ${WMB.firstSentence(t.description, 300)}`),
       '', `Ficha completa: ayuda con "servidor":"${srv}" y "herramienta":"<nombre>".`].join('\n');
-  };
+  }
 
   /** Ficha breve que acompaña a un error de una herramienta, para que la IA corrija la llamada. */
   WMB.helpOnError = (tools, server, name) => {

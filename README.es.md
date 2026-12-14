@@ -113,6 +113,20 @@ python server/mcp_ws_bridge.py --port 8080 --name astrax -- python -m astrax_mcp
 Varios a la vez: copia `server/servers.example.json` a `servers.json` y ejecuta
 `python server/mcp_ws_bridge.py --config servers.json`. Después regístralos en el popup.
 
+### MCP grandes: por niveles
+
+Un MCP con muchas herramientas (p. ej. QElectroTech, 43) no se describe entero al chat: el prompt lleva un **índice por grupos** con la firma solo de las más usadas, y la IA pide el resto con `wmb.ayuda` (`"grupo"`, `"herramienta"`; una ficha larga llega por `"parte"` o filtrada con `"buscar"`). Los grupos los declara el MCP en `_meta.grupo`/`_meta.nucleo` o, si es de terceros, su entrada de `servers.json`:
+
+```json
+"qet": {
+  "command": "C:/Python314/python.exe", "args": ["C:/Program Files/QElectroTech/mcp/qet_mcp.py"], "port": 8811,
+  "grupos": {"proyecto": ["qet_elements", "qet_conductors"], "en_vivo": ["qet_live_command"]},
+  "nucleo": ["qet_about", "qet_live_status"]
+}
+```
+
+Cambiar `grupos`/`nucleo` no reinicia el MCP. Se usa el índice desde 12 herramientas.
+
 ## 📡 Protocolo de llamada
 
 La IA responde con UN bloque de comando dentro de una caja de código y se detiene. No se le dice que «tiene herramientas»: se le pide escribir el bloque, y la extensión lo lee y lo ejecuta (los modelos que niegan tener acceso lo aceptan mejor así):

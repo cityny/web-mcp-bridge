@@ -1,5 +1,13 @@
 # LOG
 
+## 2026-12-14 — Claude · MCP por niveles para MCP de terceros (QElectroTech, 43 herramientas)
+- **Caso:** QElectroTech 0.200.1-dev trae su MCP (`C:/Program Files/QElectroTech/mcp/qet_mcp.py`, solo biblioteca estándar): 43 herramientas, ~50.000 caracteres de esquemas, sin `_meta.grupo`. Entero colapsaría el chat.
+- **`servers.json`:** cada entrada admite `"grupos": {"grupo": [herramientas]}` y `"nucleo": [herramientas]`. El puente los valida, los anuncia en el listado de descubrimiento y no reinicia el MCP si solo cambian (`compare=False`). `background.js` los aplica a las herramientas (prioridad: `_meta` del MCP).
+- **Ayuda por partes:** la ficha de una herramienta ya no corta cada parámetro a 600 caracteres (el de `qet_edit.operations` mide ~19.000 y ahí están todas las operaciones). Si pasa de `WMB.HELP_PAGE` (3500), `wmb.ayuda` la da por `"parte"` (con aviso «Parte 1/6… sigue con "parte":2») o filtrada con `"buscar":"add_conductor"` (solo las frases que la mencionan).
+- **Catálogo:** una primera frase que es solo una etiqueta en mayúsculas («LIVE MODE.») se completa con la siguiente.
+- Simulación con las 43 de QElectroTech: sección `qet` del prompt ≈1.200 caracteres (6 grupos + 4 núcleo); guía ≈2.600; `qet_edit` en 6 partes de ≤3.500.
+- Pruebas: `test_prompt.mjs` (partes, búsqueda, etiqueta) y `test_bridge_config.py` (`test_index_meta`).
+
 ## 2026-12-09 — Claude · Formato de comando @@@MCP, bloques cortos y actualización que no rompe los chats abiertos (PR #33–#38)
 - **Caso real (Gemini):** usaba bien terminal-mcp, pero tras un atasco del terminal dijo «no tengo acceso» y cada «Corrección automática: SÍ tienes herramientas…» lo hizo negarlo con más fuerza (5 veces seguidas).
 - **#33 Formato de comando:** el prompt ya no afirma que la IA tenga herramientas; dice «Un programa del usuario lee tus respuestas. Tú no ejecutas nada: si escribes un bloque de comando, el puente lo ejecuta». Bloque nuevo en caja de código: `@@@MCP` / `{"server","name","arguments"}` / `@@@FIN`; `{"mcp_call":…}` sigue aceptado. Diagnóstico de bloque ilegible (falta @@@FIN, JSON inválido, falta name).
