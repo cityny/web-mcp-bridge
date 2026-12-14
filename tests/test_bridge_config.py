@@ -180,10 +180,28 @@ async def test_live(cfg: Path) -> None:
     assert (await discover())["config_error"] is None, "un JSON válido limpia el error"
 
 
+
+def test_index_meta(tmp: Path) -> None:
+    """`grupos`/`nucleo` (MCP de terceros por niveles) se validan y no reinician el MCP al cambiar."""
+    cfg = tmp / "g.json"
+    write(cfg, {"qet": {"command": "x", "port": 8811, "grupos": {"leer": ["a", "b"]}, "nucleo": ["a"]}, "h": {"url": "http://127.0.0.1:1/mcp"}})
+    q, h = load_config(cfg)
+    assert q.index_meta() == {"grupos": {"leer": ["a", "b"]}, "nucleo": ["a"]} and h.index_meta() == {}
+    write(cfg, {"qet": {"command": "x", "port": 8811}})
+    assert load_config(cfg)[0] == q, "cambiar solo los grupos no cuenta como otra configuración"
+    for bad in ({"grupos": ["a"]}, {"grupos": {"g": "a"}}, {"nucleo": "a"}):
+        write(cfg, {"qet": {"command": "x", **bad}})
+        try:
+            load_config(cfg)
+        except ValueError:
+            continue
+        raise AssertionError(f"debería rechazar {bad}")
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         test_formats(tmp)
+        test_index_meta(tmp)
         cfg = tmp / "servers.json"
         write(cfg, {"servers": [{"name": "demo", "port": 18890, "command": [PY, DEMO]}]})
         bridge = subprocess.Popen([PY, str(ROOT / "server/mcp_ws_bridge.py"), "--config", str(cfg), "--control-port", str(CONTROL)],

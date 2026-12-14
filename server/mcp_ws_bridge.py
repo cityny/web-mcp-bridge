@@ -26,6 +26,11 @@ Formatos de servers.json admitidos
     {"autocad": {"url": "http://127.0.0.1:8765/mcp"}}   # MCP por HTTP: no se arranca, solo se anuncia
 Si una entrada no indica `port`, se le asigna uno libre a partir de 8800.
 
+MCP grandes, por niveles (opcional, en cualquier entrada):
+    "grupos": {"leer": ["herr_a", "herr_b"], "editar": ["herr_c"]},   # índice por grupos en el chat
+    "nucleo": ["herr_a"]                                              # las que van con su firma completa
+Sirve para MCP de terceros que no declaran `_meta.grupo`/`_meta.nucleo`: el puente solo lo anuncia.
+
 Descubrimiento
 --------------
 Con --config, el puente abre además un canal de control en ws://127.0.0.1:47615 (--control-port).
@@ -90,6 +95,18 @@ class ServerConfig:
     token: str | None = None
     allowed_origins: tuple[str, ...] = ALLOWED_ORIGIN_PREFIXES
     url: str | None = None  # MCP por HTTP: el puente NO lo arranca, solo lo anuncia (la extensión se conecta directa)
+    # Índice por niveles para el chat (no afecta al proceso: cambiarlo no reinicia el MCP).
+    grupos: dict[str, list[str]] = field(default_factory=dict, compare=False)
+    nucleo: tuple[str, ...] = field(default=(), compare=False)
+
+    def index_meta(self) -> dict:
+        """Grupos y núcleo que se anuncian a la extensión (vacío si la entrada no los declara)."""
+        meta = {}
+        if self.grupos:
+            meta["grupos"] = self.grupos
+        if self.nucleo:
+            meta["nucleo"] = list(self.nucleo)
+        return meta
 
 
 # ───────────────────────── Utilidades ─────────────────────────
@@ -301,9 +318,9 @@ class BridgeManager:
         self.config_error: str | None = None  # último error al leer servers.json (se muestra en la extensión)
 
     def listing(self) -> list[dict]:
-        local = [{"name": cfg.name, "port": cfg.port, "url": f"ws://localhost:{cfg.port}", "transport": "ws"}
+        local = [{"name": cfg.name, "port": cfg.port, "url": f"ws://localhost:{cfg.port}", "transport": "ws", **cfg.index_meta()}
                  for cfg, _ in self.active.values()]
-        remote = [{"name": cfg.name, "url": cfg.url, "transport": "http"} for cfg in self.remote.values()]
+        remote = [{"name": cfg.name, "url": cfg.url, "transport": "http", **cfg.index_meta()} for cfg in self.remote.values()]
         return local + remote
 
     async def apply(self, configs: list[ServerConfig]) -> None:
@@ -620,6 +637,17 @@ def _entries(data) -> list[dict]:
     return entries
 
 
+def _index_meta(name: str, entry: dict) -> dict:
+    """Valida `grupos` ({grupo: [herramientas]}) y `nucleo` ([herramientas]) de una entrada."""
+    grupos = entry.get("grupos") or {}
+    nucleo = entry.get("nucleo") or []
+    if not isinstance(grupos, dict) or not all(isinstance(v, list) and all(isinstance(t, str) for t in v) for v in grupos.values()):
+        raise ValueError(f"«{name}»: `grupos` debe ser {{\"grupo\": [\"herramienta\", …]}}")
+    if not isinstance(nucleo, list) or not all(isinstance(t, str) for t in nucleo):
+        raise ValueError(f"«{name}»: `nucleo` debe ser una lista de nombres de herramientas")
+    return {"grupos": {str(k): list(v) for k, v in grupos.items()}, "nucleo": tuple(nucleo)}
+
+
 def load_config(path: Path) -> list[ServerConfig]:
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     entries = _entries(data)
@@ -639,7 +667,7 @@ def load_config(path: Path) -> list[ServerConfig]:
             url = str(entry["url"]).strip()
             if not url.startswith(("http://", "https://")):
                 raise ValueError(f"«{name}»: la url debe empezar por http:// o https://")
-            configs.append(ServerConfig(name=name, command=[], port=0, url=url))
+            configs.append(ServerConfig(name=name, command=[], port=0, url=url, **_index_meta(name, entry)))
             continue
         command = entry.get("command")
         command = [command] if isinstance(command, str) else list(command or [])
@@ -660,6 +688,7 @@ def load_config(path: Path) -> list[ServerConfig]:
                 cwd=entry.get("cwd"),
                 env={str(k): str(v) for k, v in (entry.get("env") or {}).items()},
                 token=entry.get("token"),
+                **_index_meta(name, entry),
             )
         )
     ports = [c.port for c in configs if not c.url]

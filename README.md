@@ -95,6 +95,8 @@ python server/mcp_ws_bridge.py --port 8080 -- python -m astrax_mcp
 
 **Several at once:** see `server/servers.example.json` and `--config`.
 
+**Large MCPs, in levels:** a server with many tools (e.g. QElectroTech, 43) is shown to the chat as an index by group, with full signatures only for its core tools; the AI asks for the rest with `wmb.ayuda` (`grupo`, `herramienta`, and `parte`/`buscar` for long tool sheets). Groups come from the tools' `_meta.grupo`/`_meta.nucleo` or, for third-party MCPs, from `"grupos": {"group": [tools]}` and `"nucleo": [tools]` in the server's `servers.json` entry (changing them does not restart the MCP).
+
 ## 📡 Call protocol
 
 The AI answers with ONE command block inside a code box (it does not need to "have tools": the extension reads the block and runs it):

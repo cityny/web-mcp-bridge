@@ -117,3 +117,24 @@ assert.match(WMB.toolHelp(grandes, 'cad'), /## Grupos\n- consultar \(5\): herr0,
 assert.match(WMB.toolHelp(grandes, 'cad', 'herr3'), /# cad\.herr3/, 'la ficha de una herramienta sigue funcionando');
 assert.match(WMB.toolHelp(grandes.map(({ grupo, ...r }) => r), 'cad', undefined, 'x'), /no agrupa sus herramientas/);
 console.log('✔ test_prompt: todo correcto');
+
+// Etiqueta en mayúsculas como primera frase («LIVE MODE.»): se añade la siguiente para que diga qué hace
+assert.equal(WMB.firstSentence('LIVE MODE. Ask the open window what is on screen. More.'), 'LIVE MODE. Ask the open window what is on screen.');
+assert.equal(WMB.firstSentence('Hace A. Luego B y C.'), 'Hace A.', 'una frase normal corta no se alarga');
+
+// Ayuda larga por partes y con búsqueda (ficha de una herramienta enorme, p. ej. qet_edit de QElectroTech)
+{
+  const ops = Array.from({ length: 250 }, (_, i) => `op_${i} takes folio and x${i}.`).join(' ') + ' add_conductor joins two terminals.';
+  const enorme = [{ server: 'qet', name: 'qet_edit', description: 'Edit a project.', inputSchema: { type: 'object', required: ['operations'], properties: { operations: { type: 'array', description: ops } } } }];
+  const p1 = WMB.toolHelp(enorme, 'qet', 'qet_edit', undefined, {}, );
+  assert.ok(p1.length <= WMB.HELP_PAGE + 300, `la primera parte cabe (${p1.length})`);
+  assert.match(p1, /\(Parte 1\/\d+\. Sigue con los mismos argumentos y "parte":2/);
+  const total = Number(p1.match(/Parte 1\/(\d+)/)[1]);
+  const ultima = WMB.toolHelp(enorme, 'qet', 'qet_edit', undefined, { parte: 99 });
+  assert.match(ultima, new RegExp(`^# qet\\.qet_edit \\(parte ${total}/${total}\\)`), 'una parte fuera de rango da la última');
+  assert.match(ultima, /add_conductor joins two terminals\./, 'el detalle del parámetro llega entero (antes se cortaba a 600)');
+  const b = WMB.toolHelp(enorme, 'qet', 'qet_edit', undefined, { buscar: 'ADD_CONDUCTOR' });
+  assert.match(b, /buscar «ADD_CONDUCTOR» \(1\)\n\nadd_conductor joins two terminals\./);
+  assert.match(WMB.toolHelp(enorme, 'qet', 'qet_edit', undefined, { buscar: 'nada' }), /Nada con «nada»/);
+  assert.doesNotMatch(WMB.toolHelp(cad, 'autocad-mcp', 'lisp'), /Parte 1/, 'una ficha corta no se pagina');
+}

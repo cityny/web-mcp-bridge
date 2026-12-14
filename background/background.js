@@ -212,8 +212,10 @@ async function getActiveTools() {
   const active = servers.filter(isUsable); // los MCP bloqueados («No permitir») no se describen a la IA: ahorra tokens
   await Promise.all(active.map((s) => connections.get(s.id)?.whenReady(4000)));
 
+  if (!indexMeta.size && bridgeStatus.ok !== false) await fetchDiscovery().catch(() => {}); // el service worker pudo reiniciarse
   const tools = [];
   for (const s of active) {
+    const meta = indexMeta.get(serverKey(s.url));
     for (const t of enabledTools(s, connections.get(s.id))) {
       tools.push({
         server: slugs.get(s.id),
@@ -222,8 +224,9 @@ async function getActiveTools() {
         description: t.description ?? '',
         inputSchema: t.inputSchema ?? { type: 'object', properties: {} },
         serverInstructions: connections.get(s.id)?.instructions ?? '', // guía del servidor: la da `ayuda` bajo demanda
-        grupo: String(t._meta?.grupo ?? t.meta?.grupo ?? s.groups?.[t.name] ?? '').trim(), // índice por grupos: lo declara el MCP en `_meta` (o la config del servidor)
-        nucleo: Boolean(t._meta?.nucleo ?? t.meta?.nucleo),
+        // Índice por grupos: lo declara el MCP en `_meta` o, para MCP de terceros, `grupos`/`nucleo` en servers.json.
+        grupo: String(t._meta?.grupo ?? t.meta?.grupo ?? meta?.groups[t.name] ?? s.groups?.[t.name] ?? '').trim(),
+        nucleo: Boolean(t._meta?.nucleo ?? t.meta?.nucleo ?? meta?.nucleo.has(t.name)),
       });
     }
   }
@@ -332,10 +335,25 @@ function bridgeControl(request = null, { url = DISCOVERY_URL, timeout = DISCOVER
 /** Último estado conocido del puente local (lo muestra la interfaz). */
 const bridgeStatus = { ok: null, at: 0, count: 0, error: null, configError: null, ports: [], keys: [] };
 
+/** Índice por niveles que el puente anuncia por MCP (`grupos`/`nucleo` de servers.json), por clave de dirección. */
+const indexMeta = new Map();
+
+/** Grupo de cada herramienta según `grupos` ({grupo: [herramientas]}) de servers.json. */
+function groupsByTool(grupos) {
+  const byTool = {};
+  for (const [g, names] of Object.entries(grupos ?? {})) for (const n of names ?? []) byTool[n] = g;
+  return byTool;
+}
+
 async function fetchDiscovery() {
   const wasOk = bridgeStatus.ok;
   try {
     const listing = await bridgeControl();
+    indexMeta.clear();
+    for (const item of listing.servers) {
+      const key = itemKey(item);
+      if (key && (item.grupos || item.nucleo)) indexMeta.set(key, { groups: groupsByTool(item.grupos), nucleo: new Set(item.nucleo ?? []) });
+    }
     if (Array.isArray(listing.repos)) update.repos = listing.repos; // versión de los repos de los MCP (p. ej. mis-mcp)
     Object.assign(bridgeStatus, {
       ok: true, at: Date.now(), count: listing.servers.length, error: null, configError: listing.config_error ?? null,
