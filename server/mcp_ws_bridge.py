@@ -28,7 +28,8 @@ Si una entrada no indica `port`, se le asigna uno libre a partir de 8800.
 
 MCP grandes, por niveles (opcional, en cualquier entrada):
     "grupos": {"leer": ["herr_a", "herr_b"], "editar": ["herr_c"]},   # índice por grupos en el chat
-    "nucleo": ["herr_a"]                                              # las que van con su firma completa
+    "nucleo": ["herr_a"],                                             # las que van con su firma completa
+    "instrucciones": ["Guía propia para el chat.", "Se antepone a la del MCP."]
 Sirve para MCP de terceros que no declaran `_meta.grupo`/`_meta.nucleo`: el puente solo lo anuncia.
 
 Descubrimiento
@@ -98,6 +99,7 @@ class ServerConfig:
     # Índice por niveles para el chat (no afecta al proceso: cambiarlo no reinicia el MCP).
     grupos: dict[str, list[str]] = field(default_factory=dict, compare=False)
     nucleo: tuple[str, ...] = field(default=(), compare=False)
+    instrucciones: str = field(default="", compare=False)  # guía propia para el chat (se antepone a la del MCP)
 
     def index_meta(self) -> dict:
         """Grupos y núcleo que se anuncian a la extensión (vacío si la entrada no los declara)."""
@@ -106,6 +108,8 @@ class ServerConfig:
             meta["grupos"] = self.grupos
         if self.nucleo:
             meta["nucleo"] = list(self.nucleo)
+        if self.instrucciones:
+            meta["instrucciones"] = self.instrucciones
         return meta
 
 
@@ -645,7 +649,12 @@ def _index_meta(name: str, entry: dict) -> dict:
         raise ValueError(f"«{name}»: `grupos` debe ser {{\"grupo\": [\"herramienta\", …]}}")
     if not isinstance(nucleo, list) or not all(isinstance(t, str) for t in nucleo):
         raise ValueError(f"«{name}»: `nucleo` debe ser una lista de nombres de herramientas")
-    return {"grupos": {str(k): list(v) for k, v in grupos.items()}, "nucleo": tuple(nucleo)}
+    instrucciones = entry.get("instrucciones") or ""
+    if isinstance(instrucciones, list) and all(isinstance(t, str) for t in instrucciones):
+        instrucciones = " ".join(t.strip() for t in instrucciones if t.strip())  # varias líneas legibles en el JSON
+    if not isinstance(instrucciones, str):
+        raise ValueError(f"«{name}»: `instrucciones` debe ser un texto o una lista de textos")
+    return {"grupos": {str(k): list(v) for k, v in grupos.items()}, "nucleo": tuple(nucleo), "instrucciones": instrucciones.strip()}
 
 
 def load_config(path: Path) -> list[ServerConfig]:

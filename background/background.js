@@ -224,6 +224,7 @@ async function getActiveTools() {
         description: t.description ?? '',
         inputSchema: t.inputSchema ?? { type: 'object', properties: {} },
         serverInstructions: connections.get(s.id)?.instructions ?? '', // guía del servidor: la da `ayuda` bajo demanda
+        serverNotes: meta?.guide ?? '', // notas del usuario para este MCP (`instrucciones` en servers.json): van enteras en el prompt
         // Índice por grupos: lo declara el MCP en `_meta` o, para MCP de terceros, `grupos`/`nucleo` en servers.json.
         grupo: String(t._meta?.grupo ?? t.meta?.grupo ?? meta?.groups[t.name] ?? s.groups?.[t.name] ?? '').trim(),
         nucleo: Boolean(t._meta?.nucleo ?? t.meta?.nucleo ?? meta?.nucleo.has(t.name)),
@@ -352,7 +353,9 @@ async function fetchDiscovery() {
     indexMeta.clear();
     for (const item of listing.servers) {
       const key = itemKey(item);
-      if (key && (item.grupos || item.nucleo)) indexMeta.set(key, { groups: groupsByTool(item.grupos), nucleo: new Set(item.nucleo ?? []) });
+      if (key && (item.grupos || item.nucleo || item.instrucciones)) {
+        indexMeta.set(key, { groups: groupsByTool(item.grupos), nucleo: new Set(item.nucleo ?? []), guide: String(item.instrucciones ?? '').trim() });
+      }
     }
     if (Array.isArray(listing.repos)) update.repos = listing.repos; // versión de los repos de los MCP (p. ej. mis-mcp)
     Object.assign(bridgeStatus, {

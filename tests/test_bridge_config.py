@@ -187,9 +187,11 @@ def test_index_meta(tmp: Path) -> None:
     write(cfg, {"qet": {"command": "x", "port": 8811, "grupos": {"leer": ["a", "b"]}, "nucleo": ["a"]}, "h": {"url": "http://127.0.0.1:1/mcp"}})
     q, h = load_config(cfg)
     assert q.index_meta() == {"grupos": {"leer": ["a", "b"]}, "nucleo": ["a"]} and h.index_meta() == {}
+    write(cfg, {"qet": {"command": "x", "instrucciones": ["Guarda antes de leer.", " Cuenta con qet_query. "]}})
+    assert load_config(cfg)[0].index_meta() == {"instrucciones": "Guarda antes de leer. Cuenta con qet_query."}
     write(cfg, {"qet": {"command": "x", "port": 8811}})
     assert load_config(cfg)[0] == q, "cambiar solo los grupos no cuenta como otra configuración"
-    for bad in ({"grupos": ["a"]}, {"grupos": {"g": "a"}}, {"nucleo": "a"}):
+    for bad in ({"grupos": ["a"]}, {"grupos": {"g": "a"}}, {"nucleo": "a"}, {"instrucciones": 3}):
         write(cfg, {"qet": {"command": "x", **bad}})
         try:
             load_config(cfg)

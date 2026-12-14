@@ -74,6 +74,9 @@
   /** ¿Se describe este servidor por índice? Solo si es grande y declara grupos (si no, se queda como siempre). */
   WMB.usesIndex = (own) => own.length >= WMB.INDEX_MIN_TOOLS && own.some((t) => String(t.grupo ?? '').trim());
 
+  /** Máximo de las notas del usuario por MCP (`instrucciones` en servers.json) que van enteras en el prompt. */
+  WMB.NOTES_MAX = 1200;
+
   /** Servidor virtual de la propia extensión: `ayuda` no llega a ningún MCP. */
   WMB.HELP_SERVER = 'wmb';
 
@@ -155,7 +158,7 @@
       }
       return lines.join('\n');
     }
-    const guide = String(own[0]?.serverInstructions ?? '').trim();
+    const guide = [own[0]?.serverNotes, own[0]?.serverInstructions].map((t) => String(t ?? '').trim()).filter(Boolean).join('\n\n');
     const grupos = WMB.groupsOf(own);
     if (WMB.usesIndex(own)) {
       return [`# Guía de ${srv}`, guide || '(Este servidor no da instrucciones generales.)', '', '## Grupos',
@@ -231,6 +234,8 @@
       lines.push(`### \`${slug}\`${label && label !== slug ? ` (${label})` : ''}`);
       const guide = WMB.firstSentence(serverTools[0]?.serverInstructions, 260);
       if (guide) lines.push(`Guía: ${guide} (completa: ayuda "${slug}")`);
+      const notes = oneLine(serverTools[0]?.serverNotes, WMB.NOTES_MAX);
+      if (notes) lines.push(`Notas: ${notes}`);
       let visibles = serverTools;
       if (WMB.usesIndex(serverTools)) {
         // Índice: firma completa solo de las más usadas (`_meta.nucleo`); del resto, los nombres por grupo.
