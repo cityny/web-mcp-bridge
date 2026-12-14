@@ -1,5 +1,11 @@
 # LOG
 
+## 2026-12-14 — Claude · Notas propias por MCP (`instrucciones` en servers.json)
+- **Caso (Gemini + QElectroTech):** pidió contar contactores y no lo logró: leyó el archivo antes de que el usuario guardara (la KM2 añadida en vivo aún no estaba en disco) y `qet_live_status` daba `"project": null` porque QElectroTech no era la ventana activa (el usuario escribía en Chrome). Gemini inventó causas y mandó vídeos.
+- `servers.json`: `"instrucciones"` (texto o lista de frases) por entrada; el puente lo valida y lo anuncia; `background.js` lo pasa como `serverNotes`. El prompt lo pone entero en una línea `Notas:` (máx. `WMB.NOTES_MAX` = 1200) bajo la `Guía:` del MCP, y `ayuda` lo pone al principio de la guía.
+- QElectroTech (laptop): notas con «sin live = archivo guardado», rutas absolutas, contar con `qet_query` + `element_nomenclature_view` (contactor = bobina, `element_sub_type='coil'`), `project: null` = clic en la ventana. Verificado: `qet_query` devuelve `KM1 · coil · C3`.
+- Pruebas: `test_prompt.mjs` (línea Notas y guía) y `test_bridge_config.py`.
+
 ## 2026-12-14 — Claude · MCP por niveles para MCP de terceros (QElectroTech, 43 herramientas)
 - **Caso:** QElectroTech 0.200.1-dev trae su MCP (`C:/Program Files/QElectroTech/mcp/qet_mcp.py`, solo biblioteca estándar): 43 herramientas, ~50.000 caracteres de esquemas, sin `_meta.grupo`. Entero colapsaría el chat.
 - **`servers.json`:** cada entrada admite `"grupos": {"grupo": [herramientas]}` y `"nucleo": [herramientas]`. El puente los valida, los anuncia en el listado de descubrimiento y no reinicia el MCP si solo cambian (`compare=False`). `background.js` los aplica a las herramientas (prioridad: `_meta` del MCP).

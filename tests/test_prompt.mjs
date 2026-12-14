@@ -118,6 +118,15 @@ assert.match(WMB.toolHelp(grandes, 'cad', 'herr3'), /# cad\.herr3/, 'la ficha de
 assert.match(WMB.toolHelp(grandes.map(({ grupo, ...r }) => r), 'cad', undefined, 'x'), /no agrupa sus herramientas/);
 console.log('✔ test_prompt: todo correcto');
 
+// Notas del usuario por MCP (`instrucciones` en servers.json): enteras en el prompt y al principio de la guía
+{
+  const conNotas = [{ server: 'qet', name: 'a', description: 'Hace a.', inputSchema: {}, serverInstructions: 'Guía del MCP. Más.', serverNotes: 'Guarda antes de leer. Cuenta con qet_query.' }];
+  const p = WMB.buildSystemPrompt(conNotas);
+  assert.match(p, /Guía: Guía del MCP\. \(completa: ayuda "qet"\)\nNotas: Guarda antes de leer\. Cuenta con qet_query\./);
+  assert.match(WMB.toolHelp(conNotas, 'qet'), /^# Guía de qet\nGuarda antes de leer\. Cuenta con qet_query\.\n\nGuía del MCP\. Más\./);
+  assert.doesNotMatch(WMB.buildSystemPrompt(tools), /Notas:/, 'sin notas no hay línea');
+}
+
 // Etiqueta en mayúsculas como primera frase («LIVE MODE.»): se añade la siguiente para que diga qué hace
 assert.equal(WMB.firstSentence('LIVE MODE. Ask the open window what is on screen. More.'), 'LIVE MODE. Ask the open window what is on screen.');
 assert.equal(WMB.firstSentence('Hace A. Luego B y C.'), 'Hace A.', 'una frase normal corta no se alarga');

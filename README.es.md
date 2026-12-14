@@ -127,6 +127,8 @@ Un MCP con muchas herramientas (p. ej. QElectroTech, 43) no se describe entero a
 
 Cambiar `grupos`/`nucleo` no reinicia el MCP. Se usa el índice desde 12 herramientas.
 
+**Notas propias por MCP:** `"instrucciones"` (texto o lista de frases) en la entrada de `servers.json` va **entera** en el prompt (línea `Notas:`, máx. 1200 caracteres) y al principio de la guía de `ayuda`. Sirve para lo que el MCP de terceros no explica: p. ej. en QElectroTech «guarda antes de leer», «para contar usa `qet_query`», «un contactor es su bobina».
+
 ## 📡 Protocolo de llamada
 
 La IA responde con UN bloque de comando dentro de una caja de código y se detiene. No se le dice que «tiene herramientas»: se le pide escribir el bloque, y la extensión lo lee y lo ejecuta (los modelos que niegan tener acceso lo aceptan mejor así):
