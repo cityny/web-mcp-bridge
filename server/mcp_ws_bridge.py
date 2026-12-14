@@ -340,6 +340,9 @@ class BridgeManager:
                 log.info("■ «%s» detenido (puerto %d)", name, cfg.port)
         for name, cfg in wanted.items():
             if name in self.active:
+                # Igual salvo grupos/núcleo/notas (compare=False): sigue el mismo
+                # proceso, pero el índice anunciado pasa a ser el nuevo.
+                self.active[name] = (cfg, self.active[name][1])
                 continue
             try:
                 self.active[name] = (cfg, await _serve(cfg))

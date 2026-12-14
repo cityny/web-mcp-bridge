@@ -1,5 +1,9 @@
 # LOG
 
+## 2026-12-14 — Claude · Recargar servers.json actualiza grupos, núcleo y notas
+- **Caso:** se añadieron dos notas a `qelectro-mcp` (firmas de `qet_script_api`, esquinas `"x,y;x,y"`, `no-route`) y el listado seguía anunciando las anteriores. Esos campos tienen `compare=False` para no reiniciar el MCP, y `BridgeManager.apply` conservaba la configuración vieja.
+- Ahora, si la entrada solo cambia en grupos, núcleo o notas, el MCP sigue en marcha y el listado usa la configuración nueva. Prueba en `test_bridge_config.py`; sin el arreglo, falla.
+
 ## 2026-12-14 — Claude · Notas propias por MCP (`instrucciones` en servers.json)
 - **Caso (Gemini + QElectroTech):** pidió contar contactores y no lo logró: leyó el archivo antes de que el usuario guardara (la KM2 añadida en vivo aún no estaba en disco) y `qet_live_status` daba `"project": null` porque QElectroTech no era la ventana activa (el usuario escribía en Chrome). Gemini inventó causas y mandó vídeos.
 - `servers.json`: `"instrucciones"` (texto o lista de frases) por entrada; el puente lo valida y lo anuncia; `background.js` lo pasa como `serverNotes`. El prompt lo pone entero en una línea `Notas:` (máx. `WMB.NOTES_MAX` = 1200) bajo la `Guía:` del MCP, y `ayuda` lo pone al principio de la guía.

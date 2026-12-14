@@ -179,6 +179,13 @@ async def test_live(cfg: Path) -> None:
     assert await wait_for(one), "no se detuvo el servidor eliminado"
     assert (await discover())["config_error"] is None, "un JSON válido limpia el error"
 
+    # Cambiar solo las notas (o grupos/núcleo) no reinicia el MCP, pero el listado las anuncia
+    write(cfg, {"demo": {"command": PY, "args": [DEMO], "port": 18890, "instrucciones": "Nota nueva."}})
+
+    async def notes():
+        return (await discover())["servers"][0].get("instrucciones") == "Nota nueva."
+    assert await wait_for(notes), "las notas nuevas no llegan al listado sin reiniciar el puente"
+
 
 
 def test_index_meta(tmp: Path) -> None:
