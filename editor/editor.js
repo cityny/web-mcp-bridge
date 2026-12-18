@@ -5,6 +5,8 @@
  * autorizada). Valida antes de guardar, muestra exactamente qué comandos se ejecutarán y pide confirmación
  * para los nuevos o modificados.
  */
+import { parsePastedServers, entryForUrl } from './pegar.js';
+
 const $ = (selector) => document.querySelector(selector);
 const AUTO_PORT_START = 8800; // igual que el puente (mcp_ws_bridge.py)
 
@@ -158,15 +160,17 @@ async function load() {
 
 /** ¿Hay una plantilla rellenada que aún no se añadió a la configuración? */
 function pendingTemplate() {
-  if (!$('#tpl-name').value.trim()) return null;
+  const typed = $('#tpl-type').value === 'paste' ? $('#tpl-paste').value.trim() : $('#tpl-name').value.trim();
+  if (!typed) return null;
   try { return buildTemplate(); } catch { return null; }
 }
 
 async function save() {
   const pending = pendingTemplate();
   const currentNames = (() => { try { return normalize(parseContent($('#content').value).data).map((e) => e.name); } catch { return []; } })();
-  if (pending && !currentNames.includes(pending.name)) {
-    if (confirm(`Rellenaste «${pending.name}» en «Añadir un MCP» pero aún no está en la configuración. ¿Añadirlo antes de guardar?`)) addTemplate();
+  const missing = (pending ?? []).filter((p) => !currentNames.includes(p.name)).map((p) => p.name);
+  if (missing.length) {
+    if (confirm(`Rellenaste «${missing.join('», «')}» en «Añadir un MCP» pero aún no está en la configuración. ¿Añadirlo antes de guardar?`)) addTemplate();
   }
   const entries = validate();
   if (!entries) return;
@@ -201,9 +205,16 @@ function updateTemplateFields() {
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== type;
 }
 
+/** Devuelve [{name, entry}]: uno por plantilla, o varios si se pega un bloque con más de un MCP. */
 function buildTemplate() {
   const type = $('#tpl-type').value;
   const name = $('#tpl-name').value.trim();
+  const port = $('#tpl-port').value.trim();
+  if (type === 'paste') {
+    const list = parsePastedServers($('#tpl-paste').value, name);
+    if (port && list.length === 1 && !list[0].entry.url) list[0].entry.port = Number(port);
+    return list;
+  }
   if (!name) throw new Error('Escribe un nombre.');
   const slash = (v) => v.trim().replace(/\\/g, '/');
   let entry;
@@ -215,39 +226,45 @@ function buildTemplate() {
     const url = $('#tpl-url').value.trim();
     if (!/^https?:\/\//.test(url)) throw new Error('La dirección debe empezar por http:// o https://');
     entry = { url }; // conexión directa desde la extensión (sin mcp-proxy)
+  } else if (type === 'remote') {
+    const url = $('#tpl-remote').value.trim();
+    if (!/^https?:\/\//.test(url)) throw new Error('La dirección debe empezar por http:// o https://');
+    entry = entryForUrl(url); // en Internet: npx -y mcp-remote <url>
   } else {
     const command = slash($('#tpl-command').value);
     if (!command) throw new Error('Indica el comando.');
     entry = { command, args: $('#tpl-args').value.split('\n').map((a) => a.trim()).filter(Boolean) };
   }
-  const port = $('#tpl-port').value.trim();
   if (port && !entry.url) entry.port = Number(port);
-  return { name, entry };
+  return [{ name, entry }];
 }
 
 function clearTemplate() {
-  for (const id of ['#tpl-name', '#tpl-folder', '#tpl-url', '#tpl-command', '#tpl-args', '#tpl-port']) $(id).value = '';
+  for (const id of ['#tpl-name', '#tpl-folder', '#tpl-url', '#tpl-remote', '#tpl-paste', '#tpl-command', '#tpl-args', '#tpl-port']) $(id).value = '';
 }
 
 function addTemplate() {
   const msg = $('#tpl-msg');
   try {
-    const { name, entry } = buildTemplate();
+    const items = buildTemplate();
     const parsed = parseContent($('#content').value.trim() || '{}');
     if (parsed.error) throw new Error('Corrige primero el JSON del editor.');
     const data = parsed.data;
-    if (Array.isArray(data?.servers)) {
-      if (data.servers.some((s) => s.name === name)) throw new Error(`Ya existe «${name}».`);
-      data.servers.push(entry.url ? { name, ...entry } : { name, ...entry, command: [entry.command, ...entry.args], args: undefined });
-    } else {
-      const target = data.mcpServers ?? data;
-      if (name in target) throw new Error(`Ya existe «${name}».`);
-      target[name] = entry;
+    const exists = (name) => (Array.isArray(data?.servers) ? data.servers.some((s) => s.name === name) : name in (data.mcpServers ?? data));
+    const taken = items.filter((i) => exists(i.name)).map((i) => i.name);
+    if (taken.length) throw new Error(`Ya existe «${taken.join('», «')}»: cambia el nombre o edítalo en la configuración.`);
+    for (const { name, entry } of items) {
+      if (Array.isArray(data?.servers)) {
+        const command = typeof entry.command === 'string' ? [entry.command, ...(entry.args ?? [])] : entry.command;
+        data.servers.push(entry.url ? { name, ...entry } : { name, ...entry, command, args: undefined });
+      } else {
+        (data.mcpServers ?? data)[name] = entry;
+      }
     }
     $('#content').value = `${JSON.stringify(data, null, 2)}\n`;
     validate();
     clearTemplate();
-    setMsg(msg, `Añadido «${name}». Revisa la vista previa y pulsa Guardar.`, 'ok');
+    setMsg(msg, `Añadido «${items.map((i) => i.name).join('», «')}». Revisa la vista previa y pulsa Guardar.`, 'ok');
   } catch (err) {
     setMsg(msg, err.message, 'err');
   }

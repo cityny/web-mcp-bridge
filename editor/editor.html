@@ -26,7 +26,9 @@
         <select id="tpl-type">
           <option value="folder">Archivos de una carpeta (servidor oficial)</option>
           <option value="http">MCP por HTTP (conexión directa)</option>
+          <option value="remote">MCP en Internet con inicio de sesión (p. ej. ClickUp)</option>
           <option value="custom">Personalizado (comando propio)</option>
+          <option value="paste">Pegar configuración (JSON o comando)</option>
         </select>
       </label>
       <label class="field">
@@ -42,6 +44,16 @@
         <span>Dirección del MCP</span>
         <input id="tpl-url" type="text" placeholder="http://127.0.0.1:8765/mcp" spellcheck="false">
         <small class="muted">La extensión se conecta directamente, sin instalar nada más. El MCP debe estar arrancado aparte (p. ej. tu acceso directo).</small>
+      </label>
+      <label class="field" data-for="remote" hidden>
+        <span>Dirección del MCP</span>
+        <input id="tpl-remote" type="text" placeholder="https://mcp.clickup.com/mcp" spellcheck="false">
+        <small class="muted">Se arranca con <code>npx -y mcp-remote</code> (necesita Node.js). La primera vez se abre el navegador para que autorices la cuenta; el permiso queda guardado en tu PC.</small>
+      </label>
+      <label class="field" data-for="paste" hidden>
+        <span>Pega aquí</span>
+        <textarea id="tpl-paste" rows="7" spellcheck="false" placeholder='"clickup-mcp": {&#10;  "command": "npx",&#10;  "args": ["-y", "mcp-remote", "https://mcp.clickup.com/mcp"],&#10;  "port": 8812&#10;}'></textarea>
+        <small class="muted">Vale el bloque tal como viene en las guías (con o sin llaves, también <code>mcpServers</code>), una línea de comando o una dirección. Si el bloque no trae nombre, se usa el de «Nombre».</small>
       </label>
       <label class="field" data-for="custom" hidden>
         <span>Comando</span>
