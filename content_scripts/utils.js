@@ -422,6 +422,10 @@
     if (/@@@MCP\b/.test(plain)) {
       if (WMB.extractMcpCalls(plain).length) return null;
       const open = plain.search(/@@@MCP\b/);
+      // Solo es un intento si tras @@@MCP viene el objeto ({ en la misma línea o en la siguiente). Gemini suele NOMBRAR el
+      // marcador en una frase («no voy a reintentar el bloque `@@@MCP`…»): tomarlo por un comando roto disparaba los
+      // reintentos automáticos y reforzaba su negativa a usar las herramientas.
+      if (!/^[ \t]*(\r?\n[ \t]*)?(```\w*\s*)?\{/.test(plain.slice(open + 6))) return null;
       if (!/@@@FIN\b/.test(plain.slice(open))) return 'falta la línea @@@FIN que cierra el bloque de comando (el mensaje se cortó o quedó sin terminar)';
       const body = plain.slice(open).replace(/^@@@MCP\b[^\n{]*\n?/, '').split(/@@@FIN\b/)[0].replace(/[“”„‟″]/g, '"');
       try {

@@ -55,6 +55,10 @@ assert.equal(WMB.repairJsonBackslashes('{"a":"C:\\\\Users"}'), '{"a":"C:\\\\User
 
 // 8c) Diagnóstico de llamadas ilegibles (antes se ignoraban en silencio)
 assert.equal(WMB.diagnoseMcpCall('Hola, el formato mcp_call sirve para herramientas.'), null, 'mencionar la palabra no es un intento');
+assert.equal(WMB.diagnoseMcpCall('No voy a reintentar el bloque `@@@MCP`: no tengo acceso a recibos-archivos.'), null, 'nombrar @@@MCP en una frase no es un intento');
+assert.equal(WMB.diagnoseMcpCall('No puedo generar bloques @@@MCP para el puente local desde aquí.'), null, 'mención sin objeto');
+assert.match(WMB.diagnoseMcpCall('@@@MCP\n{"server":"a","name":"b","arguments":{"x":1}'), /@@@FIN/, 'intento real sin cierre sigue avisando');
+assert.match(WMB.diagnoseMcpCall('@@@MCP {"server":"a","name":"b"'), /@@@FIN/, 'intento real en la misma línea');
 assert.equal(WMB.diagnoseMcpCall('{"mcp_call":{"server":"a","name":"b","arguments":{}}}'), null, 'una llamada válida no es un problema');
 assert.match(WMB.diagnoseMcpCall('{"mcp_call":{"server":"autocad","name":"lisp","arguments":{"expresion":"(progn (setq a 1)"}'), /no está cerrado/);
 assert.match(WMB.diagnoseMcpCall('{"mcp_call":{"server":"autocad","name":"lisp","arguments":{"expresion":"(ssget "_X")"}}}'), /JSON inválido/);
