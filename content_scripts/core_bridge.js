@@ -216,6 +216,8 @@
 
     let attached = true;
     if (plan.files.length) {
+      const reducidas = await WMB.shrinkImages(plan.files);
+      if (reducidas) widget.log('ok', `${reducidas} imagen(es) grande(s) reducida(s) para adjuntarlas.`);
       widget.log('ok', `Adjuntando ${plan.files.length} archivo(s) al chat…`);
       attached = await adapter.attachFiles(plan.files);
       if (!attached) {
@@ -226,7 +228,7 @@
       }
     }
     const tail = reminder !== false && state.tools.length ? `\n${WMB.reminderLine(state.tools, 'result')}` : '';
-    const sent = await adapter.sendToolResult(`${plan.build(attached)}${tail}`, { autoSend, settleMs: attached && plan.files.length ? 1500 : 0 });
+    const sent = await adapter.sendToolResult(`${plan.build(attached)}${tail}`, { autoSend, settleMs: attached && plan.files.length ? WMB.settleFor(plan.files) : 0 });
     audit(sent.ok ? 'info' : 'error', 'result.delivered', {
       server: srv.slug, tool: call.name, status, ok: sent.ok, error: sent.error, files: plan.files.length, attached,
       ...(sent.reintentos ? { rate_limit_retries: sent.reintentos } : {}),
@@ -247,6 +249,8 @@
     const files = plans.flatMap((p) => p.files);
     let attached = true;
     if (files.length) {
+      const reducidas = await WMB.shrinkImages(files);
+      if (reducidas) widget.log('ok', `${reducidas} imagen(es) grande(s) reducida(s) para adjuntarlas.`);
       widget.log('ok', `Adjuntando ${files.length} archivo(s) al chat…`);
       attached = await adapter.attachFiles(files);
       if (!attached) {
@@ -255,7 +259,7 @@
       }
     }
     const tail = reminder !== false && state.tools.length ? `\n${WMB.reminderLine(state.tools, 'result')}` : '';
-    const sent = await adapter.sendToolResult(`${plans.map((p) => p.build(attached)).join('\n\n')}${tail}`, { autoSend, settleMs: attached && files.length ? 1500 : 0 });
+    const sent = await adapter.sendToolResult(`${plans.map((p) => p.build(attached)).join('\n\n')}${tail}`, { autoSend, settleMs: attached && files.length ? WMB.settleFor(files) : 0 });
     audit(sent.ok ? 'info' : 'error', 'result.delivered', {
       batch: items.length, tools: items.map((i) => i.call?.name), statuses: items.map((i) => i.result?.status), ok: sent.ok, error: sent.error,
       files: files.length, attached, ...(sent.reintentos ? { rate_limit_retries: sent.reintentos } : {}),
