@@ -99,6 +99,13 @@ for (const piece of ['hola', '.png', '.wav', '[recurso file:///a.txt]\ncontenido
 plan = WMB.planResult({ content: [{ type: 'text', text: '{"a":1}' }], structuredContent: { a: 1 } }, { server: 's', name: 't', status: 'ok' });
 assert.equal(plan.build(true).split('"a"').length - 1, 1);
 
+// structuredContent que repite {content:[…]} (server-filesystem read_media_file) no se pega como base64
+plan = WMB.planResult({ content: [{ type: 'image', data: 'QUJD'.repeat(5000), mimeType: 'image/jpeg' }], structuredContent: { content: [{ type: 'image', data: 'QUJD'.repeat(5000), mimeType: 'image/jpeg' }] } }, { server: 'recibos-archivos', name: 'read_media_file', status: 'ok' });
+assert.equal(plan.files.length, 1, 'solo la imagen, sin _completo.txt');
+assert.ok(!plan.build(true).includes('QUJD'), 'sin base64 en el texto');
+assert.equal(WMB.settleFor([{ bytes: 3_600_000 }, { bytes: 9e6, overflow: true }]), 5500);
+assert.equal(await WMB.shrinkImages([{ b64: 'QUJD', mime: 'image/jpeg', bytes: 2e6 }]), 0, 'sin canvas (Node): no toca nada');
+
 // structuredContent de FastMCP ({"result": "<mismo texto>"}) tampoco se repite
 const estado = '{"version": "25.0s", "capas": 16}';
 plan = WMB.planResult({ content: [{ type: 'text', text: estado }], structuredContent: { result: estado } }, { server: 'autocad', name: 'estado', status: 'ok' });

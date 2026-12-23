@@ -520,12 +520,53 @@
       // FastMCP envuelve el texto como {"result": "<mismo texto>"}: también es un duplicado (gasta el doble de tokens).
       const keys = structured && typeof structured === 'object' ? Object.keys(structured) : [];
       const wrapped = keys.length === 1 && keys[0] === 'result' && typeof structured.result === 'string' ? structured.result : null;
-      const duplicated = (result.content ?? []).some((c) => c.type === 'text'
+      // Algunos servidores (p. ej. server-filesystem con read_media_file) repiten en structuredContent el mismo
+      // {content:[…]}: con una imagen eso son millones de caracteres de base64 que la IA no puede usar.
+      const mirrored = keys.includes('content') && Array.isArray(structured.content)
+        && JSON.stringify(structured.content) === JSON.stringify(result.content ?? []);
+      const duplicated = mirrored || (result.content ?? []).some((c) => c.type === 'text'
         && (sameJson(c.text, structured) || (wrapped !== null && (c.text === wrapped || c.text?.trim() === wrapped.trim()))));
       if (!duplicated) parts.push(JSON.stringify(structured, null, 2));
     }
     return { parts, files, hasText: textParts > 0 };
   };
+
+  /**
+   * Reduce las imágenes grandes antes de adjuntarlas (fotos de móvil de 3-4 MB tardan en subir al chat y,
+   * si el mensaje sale antes, la IA no ve la imagen). Lado mayor máx. `maxSide` px, JPEG calidad 0,85.
+   * Solo toca la COPIA que se adjunta (el archivo del equipo no cambia). Si algo falla, deja la imagen como estaba.
+   * @returns {Promise<number>} cuántas imágenes se redujeron
+   */
+  WMB.shrinkImages = async (files, { maxSide = 2000, maxBytes = 1_500_000, quality = 0.85 } = {}) => {
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') return 0;
+    let n = 0;
+    for (const f of files) {
+      if (!f?.b64 || !/^image\/(jpeg|png|webp)$/.test(f.mime) || f.bytes <= maxBytes) continue;
+      try {
+        const bmp = await createImageBitmap(WMB.dom.fileFrom(f));
+        const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+        const w = Math.max(1, Math.round(bmp.width * k));
+        const h = Math.max(1, Math.round(bmp.height * k));
+        const canvas = new OffscreenCanvas(w, h);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bmp, 0, 0, w, h);
+        bmp.close?.();
+        const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
+        if (blob.size >= f.bytes) continue;
+        const buf = new Uint8Array(await blob.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        Object.assign(f, { b64: btoa(bin), bytes: blob.size, mime: 'image/jpeg', name: f.name.replace(/\.[^.]+$/, '.jpg') });
+        n += 1;
+      } catch { /* se adjunta tal cual */ }
+    }
+    return n;
+  };
+
+  /** Espera tras adjuntar: 1,5 s + 1 s por MB (la subida al chat debe terminar antes de enviar). */
+  WMB.settleFor = (files) => 1500 + Math.round(files.reduce((s, f) => s + (f.overflow ? 0 : f.bytes || 0), 0) / 1_000_000) * 1000;
 
   /** Une las partes en texto; `attached` indica si los archivos llegaron adjuntos al chat. */
   WMB.renderParts = (parts, attached = true) => parts
