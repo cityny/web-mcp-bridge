@@ -4,8 +4,9 @@
  * Comprobado en la web real (2026-12-24, Chrome del usuario por chrome-mcp): el cuadro es
  * `form textarea[aria-label="Chat message input"]` (hay otro textarea oculto de autoajuste: se descarta), el botón de enviar
  * `button[type="submit"][aria-label="Send message"]` y el adjunto `form input[type="file"]`. La app usa Chakra UI y el texto de
- * los mensajes va en bloques con clase `prose`. Las respuestas del asistente llevan debajo los botones Copy / Regenerate:
- * si los selectores no encuentran nada, se buscan por esos botones. Si algo falla, ejecuta `tools/diagnostico-dom.js` en la
+ * los mensajes va en bloques con clase `prose`; cada respuesta está dentro de `div.assistant-content` (comprobado con el
+ * diagnóstico de consola). Mientras genera NO hay botón de detener en el formulario: se usa la espera de texto estable de la
+ * base. Respaldo: el bloque `prose` junto a cada botón «Regenerate». Si algo falla, ejecuta `tools/diagnostico-dom.js` en la
  * consola de venice.ai y añade el selector que salga.
  */
 (() => {
@@ -35,6 +36,8 @@
             'form button[type="submit"]:not([disabled])',
           ],
           assistantMessages: [
+            '.assistant-content ' + PROSE,
+            '.assistant-content',
             '[data-message-author-role="assistant"] ' + PROSE,
             '[data-role="assistant"] ' + PROSE,
             '[class*="assistant" i] ' + PROSE,
