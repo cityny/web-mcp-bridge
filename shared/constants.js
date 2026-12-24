@@ -60,11 +60,11 @@ export const DEFAULT_SETTINGS = {
   /** Tiempo máximo (segundos) que se espera a una herramienta. Operaciones grandes de AutoCAD pueden tardar minutos. */
   toolTimeoutSec: 300,
   /** Plataformas donde actúa la extensión. Las desactivadas se ignoran por completo (no inyecta ni ejecuta nada). */
-  platforms: { chatgpt: false, gemini: false, claude: false, deepseek: false, mistral: false, qwen: false, aistudio: false },
+  platforms: { chatgpt: false, gemini: false, claude: false, deepseek: false, mistral: false, qwen: false, venice: false, aistudio: false },
 };
 
 /** Nombres visibles de las plataformas (ids de los adaptadores). */
-export const PLATFORM_LABELS = { deepseek: 'DeepSeek', chatgpt: 'ChatGPT', gemini: 'Gemini', claude: 'Claude', mistral: 'Le Chat (Mistral)', qwen: 'Qwen Chat', aistudio: 'Google AI Studio' };
+export const PLATFORM_LABELS = { deepseek: 'DeepSeek', chatgpt: 'ChatGPT', gemini: 'Gemini', claude: 'Claude', mistral: 'Le Chat (Mistral)', qwen: 'Qwen Chat', venice: 'Venice', aistudio: 'Google AI Studio' };
 
 /** El servidor de prueba incluido en el repositorio (server/examples/demo_mcp_server.py). */
 export const DEMO_SERVER = { name: 'demo', url: 'ws://localhost:8090' };
@@ -84,5 +84,6 @@ export const SUPPORTED_URL_PATTERNS = [
   'https://chat.deepseek.com/*',
   'https://chat.mistral.ai/*',
   'https://chat.qwen.ai/*',
+  'https://venice.ai/*',
   'https://aistudio.google.com/*',
 ];

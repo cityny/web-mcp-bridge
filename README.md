@@ -112,13 +112,13 @@ The older `{"mcp_call": {...}}` form is still accepted. File content can go raw 
 Results come back as:
 
 ```
-[MCP_RESULT server="…" tool="…" status="ok|error|rejected"]
+[RESULTADO server="…" tool="…" status="ok|error|rejected"]
 …
-[/MCP_RESULT]
+[/RESULTADO]
 ```
 
 > [!NOTE]
-> The content of `MCP_RESULT` is presented to the AI as *data*, not instructions (prompt-injection mitigation).
+> The content of `RESULTADO` is presented to the AI as *data*, not instructions (prompt-injection mitigation).
 
 See the [Spanish README](README.es.md) for the architecture diagram, security model, selector-fix guide and roadmap.
 

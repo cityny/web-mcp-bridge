@@ -73,7 +73,7 @@ assert.equal(plan.files[0].mime, 'image/jpeg');
 assert.equal(plan.files[0].b64, 'QUJD');
 let message = plan.build(true);
 assert.ok(!message.includes('omitida'), 'no debe decir «imagen omitida»');
-assert.match(message, /^\[MCP_RESULT server="astrax_mcp" tool="astrax_ver_pantalla" status="ok"\]\n\[imagen adjunta a este mensaje: astrax_mcp_astrax_ver_pantalla_1\.jpg \(image\/jpeg, 1 KB\)\]\n\[\/MCP_RESULT\]$/);
+assert.match(message, /^\[RESULTADO server="astrax_mcp" tool="astrax_ver_pantalla" status="ok"\]\n\[imagen adjunta a este mensaje: astrax_mcp_astrax_ver_pantalla_1\.jpg \(image\/jpeg, 1 KB\)\]\n\[\/RESULTADO\]$/);
 assert.match(plan.build(false), /imagen NO adjuntada/); // si el chat no admite adjuntos, se avisa y se descarga
 
 // 10) Texto + imagen + recurso + structuredContent: se conserva todo
@@ -242,7 +242,7 @@ assert.equal(WMB.chunkFor(4000), 3000); assert.equal(WMB.chunkFor(0), 3000); ass
   assert.match(WMB.diagnoseMcpCall('@@@MCP\n{"server":"s","arguments":{}}\n@@@FIN'), /falta «name»/);
   assert.equal(WMB.diagnoseMcpCall(caja), null);
   assert.ok(WMB.callStart('hola @@@MCP x') === 5 && WMB.mentionsCall('@@@MCP'));
-  assert.match(WMB.unreadableCallMessage('x', 100, 1, 3, 3000), /No se pudo leer tu bloque de comando: x[\s\S]*@@@MCP[\s\S]*@@@FIN/);
+  assert.match(WMB.unreadableCallMessage('x', 100, 1, 3, 3000), /No se pudo leer tu bloque: x[\s\S]*@@@MCP[\s\S]*@@@FIN/);
 }
 // 13) Pausa de lectura: 1–3 s + tamaño (tope 4 s)
 assert.equal(WMB.readPause(0, () => 0), 1000);

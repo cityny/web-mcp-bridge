@@ -35,12 +35,12 @@ assert.match(prompt, /Máx\. ~3000 caracteres por bloque/, 'límite por defecto 
 assert.match(WMB.buildSystemPrompt([], { maxChars: 8000 }), /Máx\. ~6000 caracteres por bloque/);
 assert.match(prompt, /corrige solo la parte con el error/);
 assert.notEqual(WMB.toolsSignature(tools), WMB.toolsSignature([]));
-assert.match(WMB.buildSystemPrompt([]), /Ningún servidor MCP activo/);
+assert.match(WMB.buildSystemPrompt([]), /Ninguna acción disponible/);
 { // varias llamadas por mensaje: solo cambia el prompt si se activa
   const uno = WMB.buildSystemPrompt([]);
   assert.match(uno, /UNO por mensaje/); assert.doesNotMatch(uno, /4b\./);
   const tres = WMB.buildSystemPrompt([], { maxCalls: 3 });
-  assert.match(tres, /1 a 3 por mensaje/); assert.match(tres, /4b\. Puedes escribir hasta 3 comandos/); assert.match(tres, /independientes/); assert.match(tres, /los siguientes no se ejecutan/);
+  assert.match(tres, /1 a 3 por mensaje/); assert.match(tres, /4b\. Puedes escribir hasta 3 bloques/); assert.match(tres, /independientes/); assert.match(tres, /los siguientes no se ejecutan/);
   assert.ok(tres.length - uno.length < 520, `el aviso de varias llamadas debe ser corto (${tres.length - uno.length} caracteres)`);
   assert.equal(WMB.buildSystemPrompt([], { maxCalls: 1 }), uno);
 }
@@ -86,7 +86,7 @@ assert.equal(WMB.helpOnError(cad, 'autocad-mcp', 'nada'), '');
 // Recordatorio de una línea para que la IA no olvide sus herramientas
 const line = WMB.reminderLine([{ server: 'astrax_mcp' }, { server: 'astrax_mcp' }]);
 assert.ok(!line.includes('\n') && line.length < 260, 'una sola línea corta');
-assert.match(line, /Puente local activo \(astrax_mcp: 2\)/);
+assert.match(line, /Formato de pruebas activo \(astrax_mcp: 2\)/);
 assert.match(line, /@@@MCP .* @@@FIN/);
 assert.match(WMB.reminderLine([{ server: 's' }], 'result'), /Continúa la tarea/);
 assert.ok(!line.includes('[WMB:'), 'no debe confundirse con el marcador de instrucciones');
